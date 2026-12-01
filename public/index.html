@@ -1340,7 +1340,7 @@
                 <div class="dc-identity">
                   <div class="dc-display-name" id="dcDisplayName">Aza</div>
                   <div class="dc-handle-row">
-                    <span class="dc-username" id="dcUsername">angstt_</span>
+                    <span class="dc-username" id="dcUsername">usuario</span>
                     <span class="dc-badges-pill" title="Insignias de perfil">
                       <!-- HypeSquad Balance SVG -->
                       <svg class="dc-badge-svg" viewBox="0 0 24 24"><path fill="#45ddc0" d="M12 2L4 7v10l8 5 8-5V7l-8-5zm0 3.2L17.2 8.5 12 11.8 6.8 8.5 12 5.2zm-5.5 5.4l4.5 2.8v5.2l-4.5-2.8v-5.2zm11 0v5.2L13 18.6v-5.2l4.5-2.8z"/></svg>
@@ -1501,7 +1501,7 @@
       </div>
       <div class="form-group">
         <label>Tu ID de cliente (Client ID)</label>
-        <input type="text" class="form-control" id="onboardingClientId" placeholder="Ej: 1577096610058604615" onkeydown="if (event.key === 'Enter') submitOnboarding()">
+        <input type="text" class="form-control" id="onboardingClientId" placeholder="Ej: 1234567890123456789" onkeydown="if (event.key === 'Enter') submitOnboarding()">
       </div>
       <div style="display: flex; gap: 10px;">
         <button type="button" class="btn btn-secondary" id="onboardingCancelBtn" style="display: none; padding: 11px 16px;" onclick="closeOnboardingGuide()">Cerrar</button>
@@ -1635,7 +1635,7 @@
       // Sync Settings placeholders with auto-detected Discord profile
       if (discordMeta.user) {
         document.getElementById('previewCustomName').placeholder = discordMeta.user.globalName || 'Aza';
-        document.getElementById('previewCustomHandle').placeholder = discordMeta.user.username || 'angstt_';
+        document.getElementById('previewCustomHandle').placeholder = discordMeta.user.username || 'usuario';
         document.getElementById('previewCustomAvatar').placeholder = discordMeta.user.avatarUrl || 'Auto desde Discord';
       }
 
@@ -1791,7 +1791,7 @@
       const manualBanner = document.getElementById('previewBannerColor').value.trim();
 
       const displayName = manualName || discordMeta.user?.globalName || 'Aza';
-      const username = manualHandle || discordMeta.user?.username || 'angstt_';
+      const username = manualHandle || discordMeta.user?.username || 'usuario';
       const avatarUrl = manualAvatar || discordMeta.user?.avatarUrl || DEFAULT_AVATAR;
 
       document.getElementById('dcDisplayName').textContent = displayName;
