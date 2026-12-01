@@ -1,0 +1,2152 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XanyPresence — Discord Rich Presence</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-darker: #0c0d10;
+      --bg-dark: #16171c;
+      --bg-card: #1e2026;
+      --bg-input: #101115;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --text: #f2f3f5;
+      --text-muted: #949ba4;
+      --accent: #5865f2;
+      --accent-hover: #4752c4;
+      --success: #23a55a;
+      --discord-green: #45a366;
+      --danger: #f23f43;
+      --warning: #f0b232;
+      --spotify-green: #1db954;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'gg sans', 'Noto Sans', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg-darker);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: rgba(22, 23, 28, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      background: linear-gradient(135deg, #5865f2, #1db954);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      box-shadow: 0 4px 14px rgba(88, 101, 242, 0.28);
+    }
+    .brand h1 {
+      font-size: 15.5px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+    .brand p {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #dbdee1;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      flex-shrink: 0;
+    }
+    .dot.on { background: var(--success); box-shadow: 0 0 8px var(--success); }
+    .dot.warn { background: var(--warning); }
+    .dot.off { background: var(--danger); }
+
+    .dirty-pill {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      background: rgba(240, 178, 50, 0.12);
+      border: 1px solid rgba(240, 178, 50, 0.35);
+      color: #f0b232;
+      border-radius: 20px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .dirty-pill.visible { display: inline-flex; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 8px 15px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.15s ease;
+      color: #fff;
+      font-family: inherit;
+    }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-success { background: var(--success); }
+    .btn-success:hover:not(:disabled) { filter: brightness(1.08); }
+    .btn-secondary { background: var(--bg-card); border: 1px solid var(--border); color: #dbdee1; }
+    .btn-secondary:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); }
+    .btn-sm { padding: 5px 10px; font-size: 11.5px; border-radius: 6px; }
+
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(380px, 1fr) minmax(350px, 410px);
+      gap: 24px;
+      padding: 24px 28px;
+      max-width: 1340px;
+      margin: 0 auto;
+      width: 100%;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--bg-dark);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 18px;
+    }
+    .card-header {
+      padding: 13px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .card-header h2 {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-body { padding: 18px; }
+
+    /* Tabs */
+    .tabs-bar {
+      display: flex;
+      gap: 6px;
+      background: var(--bg-input);
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 8px 10px;
+      background: transparent;
+      border: none;
+      border-radius: 6px;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+      font-family: inherit;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active {
+      background: var(--bg-card);
+      color: var(--text);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+    }
+
+    .form-group { margin-bottom: 14px; }
+    .form-group label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.45px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .form-group small {
+      display: block;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 5px;
+      line-height: 1.4;
+    }
+    .form-control {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      color: var(--text);
+      font-size: 13.5px;
+      outline: none;
+      transition: border-color 0.15s;
+      font-family: inherit;
+    }
+    .form-control:focus { border-color: var(--accent); }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 600px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 12px;
+    }
+    .switch-info h3 {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+    .switch-info p {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .toggle {
+      position: relative;
+      display: inline-block;
+      width: 42px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; cursor: pointer; inset: 0;
+      background-color: #4e5058;
+      transition: .2s;
+      border-radius: 24px;
+    }
+    .slider:before {
+      position: absolute; content: "";
+      height: 18px; width: 18px;
+      left: 3px; bottom: 3px;
+      background-color: white;
+      transition: .2s;
+      border-radius: 50%;
+    }
+    input:checked + .slider { background-color: var(--success); }
+    input:checked + .slider:before { transform: translateX(18px); }
+
+    .section-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 16px 0;
+    }
+
+    .info-callout {
+      background: rgba(88, 101, 242, 0.1);
+      border: 1px solid rgba(88, 101, 242, 0.25);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: #c9cdfb;
+      line-height: 1.45;
+      margin-bottom: 14px;
+    }
+
+    /* ===================================================================== */
+    /* MODERN DISCORD (2025/2026 VISUAL REFRESH) PREVIEW                     */
+    /* ===================================================================== */
+    .preview-sticky {
+      position: sticky;
+      top: 78px;
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #45a366;
+      background: rgba(69, 163, 102, 0.12);
+      border: 1px solid rgba(69, 163, 102, 0.3);
+      padding: 2px 7px;
+      border-radius: 12px;
+      letter-spacing: 0.4px;
+    }
+    .live-pill-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #45a366;
+      animation: pulseLive 1.8s infinite;
+    }
+    @keyframes pulseLive {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+
+    .preview-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .view-mode-tabs {
+      display: flex;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .view-tab-btn {
+      padding: 5px 9px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      border-radius: 5px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s;
+    }
+    .view-tab-btn.active {
+      background: var(--bg-card);
+      color: var(--text);
+    }
+
+    .theme-dots {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 4px 8px;
+    }
+    .theme-dot-btn {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.12s;
+    }
+    .theme-dot-btn:hover { transform: scale(1.15); }
+    .theme-dot-btn.active { border-color: #ffffff; }
+    .theme-dot-ash { background: #242429; }
+    .theme-dot-onyx { background: #0f0f12; }
+
+    /* Discord Surface Theme Variables */
+    .dc-surface {
+      --dc-popout-bg: #242429;
+      --dc-card-bg: #2f3036;
+      --dc-card-border: rgba(255, 255, 255, 0.06);
+      --dc-btn-bg: rgba(255, 255, 255, 0.08);
+      --dc-btn-hover: rgba(255, 255, 255, 0.14);
+      --dc-sidebar-bg: #1a1a1e;
+      --dc-sidebar-hover: rgba(255, 255, 255, 0.06);
+      --dc-text-primary: #f2f3f5;
+      --dc-text-secondary: #dbdee1;
+      --dc-text-muted: #a1a5ae;
+      --dc-green: #45a366;
+    }
+    .dc-surface.theme-onyx {
+      --dc-popout-bg: #121214;
+      --dc-card-bg: #1c1d22;
+      --dc-card-border: rgba(255, 255, 255, 0.07);
+      --dc-btn-bg: rgba(255, 255, 255, 0.08);
+      --dc-btn-hover: rgba(255, 255, 255, 0.14);
+      --dc-sidebar-bg: #0c0c0e;
+    }
+
+    .dc-stage {
+      background: radial-gradient(circle at top, rgba(88, 101, 242, 0.06), transparent 65%), #0e0f13;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 240px;
+    }
+
+    /* 1. FULL MODERN DISCORD POPOUT (300px) */
+    .dc-popout {
+      width: 300px;
+      border-radius: 8px;
+      background: var(--dc-popout-bg);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+      overflow: hidden;
+      position: relative;
+      font-family: 'gg sans', 'Noto Sans', 'Segoe UI', sans-serif;
+      user-select: none;
+    }
+
+    .dc-banner {
+      height: 105px;
+      background-color: #191a20;
+      background-size: cover;
+      background-position: center;
+      position: relative;
+    }
+    .dc-banner-actions {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      display: flex;
+      gap: 6px;
+    }
+    .dc-banner-circle-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #f2f3f5;
+    }
+    .dc-banner-circle-btn svg { width: 15px; height: 15px; fill: currentColor; }
+
+    /* Avatar + Cutout */
+    .dc-avatar-wrap {
+      position: absolute;
+      top: 61px;
+      left: 16px;
+      width: 80px;
+      height: 80px;
+    }
+    .dc-avatar-ring {
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      border: 6px solid var(--dc-popout-bg);
+      background: var(--dc-popout-bg);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .dc-avatar-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .dc-status-badge {
+      position: absolute;
+      bottom: 2px;
+      right: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #43a25a;
+      border: 4px solid var(--dc-popout-bg);
+      box-sizing: content-box;
+    }
+    .dc-status-badge.idle {
+      background: #ca9654;
+    }
+    .dc-status-badge.dnd {
+      background: #d83a42;
+    }
+
+    /* Thought Bubble Custom Status */
+    .dc-thought-bubble {
+      position: absolute;
+      top: 82px;
+      left: 104px;
+      max-width: 180px;
+      background: var(--dc-card-bg);
+      border: 1px solid var(--dc-card-border);
+      border-radius: 12px;
+      padding: 5px 10px;
+      font-size: 12px;
+      color: var(--dc-text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Identity Block */
+    .dc-identity {
+      padding: 46px 16px 12px;
+    }
+    .dc-display-name {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--dc-text-primary);
+      line-height: 24px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      word-break: break-word;
+    }
+    .dc-handle-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+    .dc-username {
+      font-size: 14px;
+      font-weight: 400;
+      color: var(--dc-text-secondary);
+      line-height: 18px;
+    }
+    .dc-badges-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 6px;
+      padding: 2px 5px;
+      height: 20px;
+    }
+    .dc-badge-svg {
+      width: 14px;
+      height: 14px;
+      display: block;
+    }
+
+    .dc-popout-cards {
+      padding: 0 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* 2. EXACT DISCORD ACTIVITY CARD (1:1 MATCH WITH MODERN DISCORD) */
+    .dc-activity-card {
+      background: var(--dc-card-bg);
+      border: 1px solid var(--dc-card-border);
+      border-radius: 8px;
+      padding: 12px;
+      width: 100%;
+    }
+    .dc-standalone-wrap {
+      width: 300px;
+      background: var(--dc-popout-bg);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 10px;
+      padding: 14px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .dc-activity-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .dc-activity-verb {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--dc-text-primary);
+      line-height: 16px;
+    }
+    .dc-activity-dots {
+      color: #b5bac1;
+      display: flex;
+      align-items: center;
+      opacity: 0.85;
+    }
+    .dc-activity-dots svg { width: 16px; height: 16px; fill: currentColor; }
+
+    .dc-activity-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .dc-art-box {
+      position: relative;
+      width: 60px;
+      height: 60px;
+      flex-shrink: 0;
+    }
+    .dc-large-img-wrap {
+      width: 60px;
+      height: 60px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #1b1c20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .dc-large-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .dc-fallback-art {
+      width: 30px;
+      height: 30px;
+      fill: #949ba4;
+    }
+    .dc-small-img-wrap {
+      position: absolute;
+      bottom: -3px;
+      right: -3px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 3px solid var(--dc-card-bg);
+      background: var(--dc-card-bg);
+      overflow: hidden;
+      display: none;
+    }
+    .dc-small-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* Native Discord Dark Tooltip */
+    .has-dc-tooltip { position: relative; }
+    .has-dc-tooltip[data-tooltip]:not([data-tooltip=""])::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 50%;
+      transform: translateX(-50%) translateY(4px);
+      background: #111214;
+      color: #f2f3f5;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+      max-width: 210px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.12s ease, transform 0.12s ease;
+      z-index: 40;
+    }
+    .has-dc-tooltip[data-tooltip]:not([data-tooltip=""]):hover::after {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .dc-activity-meta {
+      flex: 1;
+      min-width: 0;
+    }
+    .dc-app-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--dc-text-primary);
+      line-height: 18px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dc-detail-line {
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--dc-text-secondary);
+      line-height: 17px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 1px;
+    }
+    .dc-state-line {
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--dc-text-secondary);
+      line-height: 17px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 1px;
+    }
+
+    /* Authentic Green Hourglass Timer */
+    .dc-timer-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 3px;
+      color: var(--dc-green);
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 16px;
+      font-variant-numeric: tabular-nums;
+    }
+    .dc-timer-row svg {
+      width: 13px;
+      height: 13px;
+      fill: currentColor;
+      flex-shrink: 0;
+    }
+
+    /* Action Buttons (Modern 2025/2026 Rounded) */
+    .dc-buttons-col {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .dc-rpc-btn {
+      width: 100%;
+      height: 32px;
+      background: var(--dc-btn-bg);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--dc-text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      padding: 0 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: background 0.14s ease;
+    }
+    .dc-rpc-btn:hover { background: var(--dc-btn-hover); }
+
+    /* Hidden / Paused Activity Banner inside Popout */
+    .dc-hidden-activity-notice {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px dashed rgba(255, 255, 255, 0.14);
+      border-radius: 8px;
+      padding: 12px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--dc-text-muted);
+      line-height: 1.45;
+    }
+
+    /* 3. MEMBER LIST ROW VIEW */
+    .dc-member-sidebar {
+      width: 248px;
+      background: var(--dc-sidebar-bg);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 10px;
+      padding: 10px 8px;
+      font-family: 'gg sans', 'Noto Sans', 'Segoe UI', sans-serif;
+    }
+    .dc-member-role-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: #949ba4;
+      padding: 2px 8px 6px;
+    }
+    .dc-member-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      transition: background 0.12s;
+    }
+    .dc-member-row:hover { background: var(--dc-sidebar-hover); }
+    .dc-member-avatar-wrap {
+      position: relative;
+      width: 32px;
+      height: 32px;
+      flex-shrink: 0;
+    }
+    .dc-member-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      object-fit: cover;
+      display: block;
+    }
+    .dc-member-status {
+      position: absolute;
+      bottom: -2px;
+      right: -2px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #43a25a;
+      border: 2.5px solid var(--dc-sidebar-bg);
+      box-sizing: content-box;
+    }
+    .dc-member-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .dc-member-name {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--dc-text-primary);
+      line-height: 18px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dc-member-sub {
+      font-size: 12px;
+      color: var(--dc-text-muted);
+      line-height: 15px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dc-member-sub svg {
+      width: 13px;
+      height: 13px;
+      fill: var(--dc-green);
+      flex-shrink: 0;
+    }
+    .dc-member-sub span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Live Spotify Monitor Card below preview */
+    .spotify-live-panel {
+      margin-top: 14px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .spotify-live-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .spotify-live-header h3 {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--spotify-green);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .spotify-live-time {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .live-lyric-line {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.45;
+      padding: 8px 11px;
+      background: var(--bg-card);
+      border-radius: 6px;
+      border-left: 3px solid var(--spotify-green);
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+    }
+    .mini-track-bar {
+      height: 3px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 99px;
+      margin-top: 9px;
+      overflow: hidden;
+    }
+    .mini-track-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--spotify-green);
+      border-radius: 99px;
+      transition: width 0.2s linear;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      padding: 12px 18px;
+      border-radius: 10px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transform: translateY(100px);
+      opacity: 0;
+      transition: all 0.25s ease;
+      z-index: 100;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .toast.success { border-left: 4px solid var(--success); }
+    .toast.error { border-left: 4px solid var(--danger); }
+
+    /* Onboarding Modal */
+    .onboarding-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 11, 15, 0.86);
+      backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 200;
+    }
+    .onboarding-overlay.show { display: flex; }
+    .onboarding-card {
+      width: 100%;
+      max-width: 500px;
+      background: var(--bg-dark);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 26px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+    }
+    .onboarding-card h2 {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .onboarding-card > p {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      line-height: 1.5;
+      margin-bottom: 18px;
+    }
+    .onboarding-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .onboarding-step {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 13px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .step-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <div class="brand-icon">🎧</div>
+      <div>
+        <h1>XanyPresence</h1>
+        <p id="appSubtitle">Conectando con Discord...</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn btn-secondary btn-sm" onclick="openOnboardingGuide()">❓ Guía / Cambiar ID</button>
+      <div class="dirty-pill" id="dirtyBadge">● Cambios sin aplicar</div>
+      <div class="status-badge" id="discordStatus">
+        <span class="dot" id="discordDot"></span>
+        <span id="discordText">Conectando...</span>
+      </div>
+      <button class="btn btn-success" id="saveBtn" onclick="saveConfig()">💾 Guardar y Aplicar</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Left Column: Editor -->
+    <div class="editor-column">
+      <div class="switch-row">
+        <div class="switch-info">
+          <h3>Activar Rich Presence</h3>
+          <p>Muestra tu actividad en tu perfil de Discord en tiempo real.</p>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="enabledToggle" onchange="toggleEnabled()">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Modo de Presencia</h2>
+        </div>
+        <div class="card-body">
+          <div class="grid-2" style="margin-bottom: 14px;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label>Tipo de actividad (Encabezado)</label>
+              <select class="form-control" id="activityType" onchange="onEditorInput()">
+                <option value="0">🎮 Jugando</option>
+                <option value="2">🎧 Escuchando</option>
+                <option value="3">📺 Viendo</option>
+                <option value="5">🏆 Compitiendo</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label>Fuente de música / audio</label>
+              <select class="form-control" id="mediaSource" onchange="onEditorInput()">
+                <option value="all">🌐 Toda la PC (Automático)</option>
+                <option value="spotify">🎵 Solo Spotify</option>
+                <option value="browser">📺 Solo Navegador (YouTube, etc.)</option>
+              </select>
+            </div>
+          </div>
+          <div class="tabs-bar">
+            <button class="tab-btn active" id="tabSpotify" onclick="switchMode('spotify', true)">
+              🎵 Spotify Lyrics
+            </button>
+            <button class="tab-btn" id="tabCustom" onclick="switchMode('custom', true)">
+              🎮 Personalizado
+            </button>
+            <button class="tab-btn" id="tabSettings" onclick="switchMode('settings', true)">
+              ⚙️ Perfil & App
+            </button>
+          </div>
+
+          <!-- Tab 1: Spotify -->
+          <div id="sectionSpotify">
+            <div class="grid-2">
+              <div class="form-group">
+                <label>Prefijo de Letra</label>
+                <input type="text" class="form-control" id="lyricPrefix" placeholder="🎤 " oninput="onEditorInput()">
+                <small>Texto o emoji antes de la letra sincronizada.</small>
+              </div>
+              <div class="form-group">
+                <label>Prefijo de Canción</label>
+                <input type="text" class="form-control" id="trackPrefix" placeholder="🎵 " oninput="onEditorInput()">
+                <small>Se usa si la canción no tiene letra sincronizada.</small>
+              </div>
+            </div>
+
+            <div class="switch-row">
+              <div class="switch-info">
+                <h3>Mostrar Temporizador</h3>
+                <p>Envía la duración a Discord (se muestra como reloj verde en el estado).</p>
+              </div>
+              <label class="toggle">
+                <input type="checkbox" id="showProgressBar" onchange="onEditorInput()">
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="switch-row">
+              <div class="switch-info">
+                <h3>Ocultar si no hay música</h3>
+                <p>Limpia la presencia cuando pauses o cierres Spotify.</p>
+              </div>
+              <label class="toggle">
+                <input type="checkbox" id="pauseWhenNotPlaying" onchange="onEditorInput()">
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="form-group" style="margin-top: 14px;">
+              <label>Botón de Enlace 1 (Opcional)</label>
+              <div class="grid-2">
+                <input type="text" class="form-control" id="btn1Label" maxlength="32" placeholder="Texto (ej: Escuchar en Spotify)" oninput="onEditorInput()">
+                <input type="url" class="form-control" id="btn1Url" placeholder="https://open.spotify.com/..." oninput="onEditorInput()">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Botón de Enlace 2 (Opcional)</label>
+              <div class="grid-2">
+                <input type="text" class="form-control" id="btn2Label" maxlength="32" placeholder="Texto (ej: Mi Instagram)" oninput="onEditorInput()">
+                <input type="url" class="form-control" id="btn2Url" placeholder="https://instagram.com/..." oninput="onEditorInput()">
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 2: Custom -->
+          <div id="sectionCustom" style="display: none;">
+            <div class="form-group">
+              <label>Línea 1 (Detalles)</label>
+              <input type="text" class="form-control" id="customDetails" maxlength="128" placeholder="ej: Programando en XanyBoard" oninput="onEditorInput()">
+            </div>
+
+            <div class="form-group">
+              <label>Línea 2 (Estado)</label>
+              <input type="text" class="form-control" id="customState" maxlength="128" placeholder="ej: Comunidad Gaming & Tienda" oninput="onEditorInput()">
+              <small>Variables de Spotify en vivo: <code>{letra}</code>, <code>{cancion}</code>, <code>{artista}</code>, <code>{album}</code></small>
+            </div>
+
+            <div class="form-group">
+              <label>No letra detectada (situacional)</label>
+              <input type="text" class="form-control" id="noLyricFallback" maxlength="128" placeholder="ej: Viendo un video o playlist..." oninput="onEditorInput()">
+              <small>Se muestra en lugar de <code>{letra}</code> cuando reproduces un gameplay, playlist o canción sin letra.</small>
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label>Imagen Grande (URL o Asset Key)</label>
+                <div style="display: flex; gap: 6px;">
+                  <input type="text" class="form-control" id="customLargeImg" placeholder="https://... o nombre_asset" oninput="onEditorInput()">
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="triggerImageUpload('customLargeImg', this)" title="Subir imagen desde tu PC">📁 Subir</button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Tooltip Imagen Grande</label>
+                <input type="text" class="form-control" id="customLargeText" maxlength="128" placeholder="Texto al pasar el mouse" oninput="onEditorInput()">
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label>Imagen Pequeña (URL o Asset Key)</label>
+                <div style="display: flex; gap: 6px;">
+                  <input type="text" class="form-control" id="customSmallImg" placeholder="https://... o nombre_asset" oninput="onEditorInput()">
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="triggerImageUpload('customSmallImg', this)" title="Subir imagen desde tu PC">📁 Subir</button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Tooltip Imagen Pequeña</label>
+                <input type="text" class="form-control" id="customSmallText" maxlength="128" placeholder="Texto al pasar el mouse" oninput="onEditorInput()">
+              </div>
+            </div>
+            <input type="file" id="rpcImageFileInput" accept="image/*" style="display: none;" onchange="handleImageFileSelected(event)">
+
+            <div class="switch-row">
+              <div class="switch-info">
+                <h3>Temporizador Transcurrido</h3>
+                <p>Muestra el reloj verde contando en vivo desde que inició.</p>
+              </div>
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="resetCustomTimer()" title="Reiniciar reloj a 0:00">↺ 0:00</button>
+                <label class="toggle">
+                  <input type="checkbox" id="customShowTimer" onchange="onEditorInput()">
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Botón Personalizado 1</label>
+              <div class="grid-2">
+                <input type="text" class="form-control" id="customBtn1Label" maxlength="32" placeholder="Texto del botón" oninput="onEditorInput()">
+                <input type="url" class="form-control" id="customBtn1Url" placeholder="https://..." oninput="onEditorInput()">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Botón Personalizado 2</label>
+              <div class="grid-2">
+                <input type="text" class="form-control" id="customBtn2Label" maxlength="32" placeholder="Texto del botón" oninput="onEditorInput()">
+                <input type="url" class="form-control" id="customBtn2Url" placeholder="https://..." oninput="onEditorInput()">
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 3: Settings -->
+          <div id="sectionSettings" style="display: none;">
+            <div class="info-callout" id="autoDetectedBanner">
+              Si Discord está abierto en tu PC, tu <strong>avatar</strong>, <strong>nombre</strong>, <strong>usuario</strong> y el <strong>nombre de la App</strong> se detectan automáticamente en vivo. Solo llena los campos de abajo si quieres sobrescribirlos.
+            </div>
+
+            <div class="form-group">
+              <label>Discord Client ID (Application ID)</label>
+              <input type="text" class="form-control" id="discordClientId" placeholder="ID numérico de 18 o 19 dígitos" oninput="onEditorInput()">
+              <small>El nombre de la aplicación en <a href="https://discord.com/developers/applications" target="_blank" style="color: #8b96ff;">Discord Developer Portal</a> es el título principal que aparece en la tarjeta.</small>
+            </div>
+
+            <div class="form-group">
+              <label>Intervalo mínimo de actualización (ms)</label>
+              <input type="number" class="form-control" id="minUpdateIntervalMs" min="1500" max="10000" step="500" value="2500" oninput="onEditorInput()">
+              <small>Recomendado: 2500 ms para evitar límites de Discord.</small>
+            </div>
+
+            <div class="section-divider"></div>
+
+            <h3 style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin-bottom: 12px;">Personalizar perfil en la previsualización</h3>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label>Nombre visible (opcional)</label>
+                <input type="text" class="form-control" id="previewCustomName" placeholder="Auto desde Discord" oninput="onEditorInput()">
+              </div>
+              <div class="form-group">
+                <label>Usuario / handle (opcional)</label>
+                <input type="text" class="form-control" id="previewCustomHandle" placeholder="Auto desde Discord" oninput="onEditorInput()">
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label>URL de Avatar (opcional)</label>
+                <input type="url" class="form-control" id="previewCustomAvatar" placeholder="Auto desde Discord" oninput="onEditorInput()">
+              </div>
+              <div class="form-group">
+                <label>Color de Banner (opcional)</label>
+                <input type="text" class="form-control" id="previewBannerColor" placeholder="#191a20 o URL de imagen" oninput="onEditorInput()">
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Exact Modern Discord Preview -->
+    <div class="preview-column">
+      <div class="preview-sticky">
+        <div class="card">
+          <div class="card-header">
+            <h2>
+              Previsualización Discord
+              <span class="live-pill"><span class="live-pill-dot"></span>EN VIVO</span>
+            </h2>
+          </div>
+          <div class="card-body">
+            <div class="preview-toolbar">
+              <div class="view-mode-tabs">
+                <button class="view-tab-btn active" id="viewBtnPopout" onclick="setViewMode('popout')">Perfil</button>
+                <button class="view-tab-btn" id="viewBtnCard" onclick="setViewMode('card')">Tarjeta</button>
+                <button class="view-tab-btn" id="viewBtnMember" onclick="setViewMode('member')">Miembros</button>
+              </div>
+              <div class="theme-dots" title="Tema de Discord">
+                <button type="button" class="theme-dot-btn theme-dot-ash active" id="themeBtnAsh" onclick="setDiscordTheme('ash')" title="Discord Oscuro / Ash"></button>
+                <button type="button" class="theme-dot-btn theme-dot-onyx" id="themeBtnOnyx" onclick="setDiscordTheme('onyx')" title="Discord Onyx"></button>
+              </div>
+            </div>
+
+            <div class="dc-stage dc-surface" id="dcSurface">
+
+              <!-- VIEW 1: FULL USER PROFILE POPOUT (2025/2026 VISUAL REFRESH) -->
+              <div class="dc-popout" id="viewPopout">
+                <div class="dc-banner" id="dcBanner">
+                  <div class="dc-banner-actions">
+                    <div class="dc-banner-circle-btn" title="Añadir amigo">
+                      <svg viewBox="0 0 24 24"><path d="M19 14v-2h-2V9h-2v3h-3v2h3v3h2v-3h3zM12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h9v-2H5.8c.64-.73 2.53-1.8 6.2-1.8.34 0 .68.02 1 .05v-2.09c-.33-.04-.66-.16-1-.16z"/></svg>
+                    </div>
+                    <div class="dc-banner-circle-btn" title="Más opciones">
+                      <svg viewBox="0 0 24 24"><path d="M5 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="dc-avatar-wrap">
+                  <div class="dc-avatar-ring">
+                    <img class="dc-avatar-img" id="dcAvatarImg" src="https://cdn.discordapp.com/embed/avatars/0.png" alt="Avatar" onerror="this.onerror=null;this.src='https://cdn.discordapp.com/embed/avatars/0.png'">
+                  </div>
+                  <div class="dc-status-badge" title="En línea"></div>
+                </div>
+
+                <div class="dc-identity">
+                  <div class="dc-display-name" id="dcDisplayName">Aza</div>
+                  <div class="dc-handle-row">
+                    <span class="dc-username" id="dcUsername">angstt_</span>
+                    <span class="dc-badges-pill" title="Insignias de perfil">
+                      <!-- HypeSquad Balance SVG -->
+                      <svg class="dc-badge-svg" viewBox="0 0 24 24"><path fill="#45ddc0" d="M12 2L4 7v10l8 5 8-5V7l-8-5zm0 3.2L17.2 8.5 12 11.8 6.8 8.5 12 5.2zm-5.5 5.4l4.5 2.8v5.2l-4.5-2.8v-5.2zm11 0v5.2L13 18.6v-5.2l4.5-2.8z"/></svg>
+                      <!-- Nitro SVG -->
+                      <svg class="dc-badge-svg" viewBox="0 0 24 24"><path fill="#ff73fa" d="M19.8 6.2c-.8-1.4-2.1-2.5-3.6-3.1-1.6-.6-3.4-.6-5 0-1.5.6-2.8 1.7-3.6 3.1L4.5 12l3.1 5.8c.8 1.4 2.1 2.5 3.6 3.1 1.6.6 3.4.6 5 0 1.5-.6 2.8-1.7 3.6-3.1L22.9 12l-3.1-5.8zM13.7 16c-2.2 0-4-1.8-4-4s1.8-4 4-4 4 1.8 4 4-1.8 4-4 4z"/></svg>
+                      <!-- Active Developer SVG -->
+                      <svg class="dc-badge-svg" viewBox="0 0 24 24"><path fill="#23a55a" d="M12 2l8.5 4.9v9.8L12 22l-8.5-5.3V6.9L12 2zm-1.2 12.6L7.6 12l3.2-2.6-1.1-1.4L5.2 12l4.5 4 1.1-1.4zm2.4 0l1.1 1.4 4.5-4-4.5-4-1.1 1.4L16.4 12l-3.2 2.6z"/></svg>
+                    </span>
+                  </div>
+                </div>
+
+                <div class="dc-popout-cards" id="dcPopoutCards">
+                  <!-- Activity card injected/synced here -->
+                  <div class="dc-activity-card" id="popoutActivityCard">
+                    <div class="dc-activity-top">
+                      <span class="dc-activity-verb" id="popoutActivityVerb">Jugando</span>
+                      <span class="dc-activity-dots">
+                        <svg viewBox="0 0 24 24"><path d="M5 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg>
+                      </span>
+                    </div>
+                    <div class="dc-activity-row">
+                      <div class="dc-art-box">
+                        <div class="dc-large-img-wrap has-dc-tooltip" id="popoutLargeWrap" data-tooltip="">
+                          <img class="dc-large-img" id="popoutLargeImg" src="" alt="" style="display:none;" onerror="this.style.display='none';document.getElementById('popoutFallbackArt').style.display='block'">
+                          <svg class="dc-fallback-art" id="popoutFallbackArt" viewBox="0 0 24 24"><path d="M6 7h12a4 4 0 0 1 3.92 3.22l.8 4.4A3.5 3.5 0 0 1 19.28 19a3.2 3.2 0 0 1-2.56-1.28L15.2 15.7a1 1 0 0 0-.8-.4H9.6a1 1 0 0 0-.8.4l-1.52 2.02A3.2 3.2 0 0 1 4.72 19a3.5 3.5 0 0 1-3.44-4.38l.8-4.4A4 4 0 0 1 6 7Zm1.5 3v1.5H6V13h1.5v1.5H9V13h1.5v-1.5H9V10H7.5Zm8.75.75a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg>
+                        </div>
+                        <div class="dc-small-img-wrap has-dc-tooltip" id="popoutSmallWrap" data-tooltip="">
+                          <img class="dc-small-img" id="popoutSmallImg" src="" alt="" onerror="this.parentElement.style.display='none'">
+                        </div>
+                      </div>
+                      <div class="dc-activity-meta">
+                        <div class="dc-app-title" id="popoutAppTitle">Azagst</div>
+                        <div class="dc-detail-line" id="popoutDetail"></div>
+                        <div class="dc-state-line" id="popoutState"></div>
+                        <div class="dc-timer-row" id="popoutTimerRow">
+                          <svg viewBox="0 0 24 24"><path d="M6 2h12v4.5c0 2.05-1.08 3.95-2.84 5L14 12.2l1.16.7c1.76 1.05 2.84 2.95 2.84 5V22H6v-4.1c0-2.05 1.08-3.95 2.84-5L10 12.2l-1.16-.7C7.08 10.45 6 8.55 6 6.5V2Zm2 2v2.5c0 1.35.72 2.6 1.88 3.28L12 11.04l2.12-1.26A3.8 3.8 0 0 0 16 6.5V4H8Zm0 16h8v-2.1c0-1.35-.72-2.6-1.88-3.28L12 13.36l-2.12 1.26A3.8 3.8 0 0 0 8 17.9V20Z"/></svg>
+                          <span id="popoutTimerText">0:00</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="dc-buttons-col" id="popoutButtonsCol" style="display: none;">
+                      <a href="#" onclick="return false;" class="dc-rpc-btn" id="popoutBtn1" style="display: none;"></a>
+                      <a href="#" onclick="return false;" class="dc-rpc-btn" id="popoutBtn2" style="display: none;"></a>
+                    </div>
+                  </div>
+
+                  <div class="dc-hidden-activity-notice" id="popoutHiddenNotice" style="display: none;">
+                    Presencia oculta en Discord ahora mismo (pausada o desactivada).
+                  </div>
+                </div>
+              </div>
+
+              <!-- VIEW 2: STANDALONE ACTIVITY CARD -->
+              <div class="dc-standalone-wrap" id="viewCard" style="display: none;">
+                <div class="dc-activity-card" id="standaloneActivityCard">
+                  <div class="dc-activity-top">
+                    <span class="dc-activity-verb" id="cardActivityVerb">Jugando</span>
+                    <span class="dc-activity-dots">
+                      <svg viewBox="0 0 24 24"><path d="M5 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg>
+                    </span>
+                  </div>
+                  <div class="dc-activity-row">
+                    <div class="dc-art-box">
+                      <div class="dc-large-img-wrap has-dc-tooltip" id="cardLargeWrap" data-tooltip="">
+                        <img class="dc-large-img" id="cardLargeImg" src="" alt="" style="display:none;" onerror="this.style.display='none';document.getElementById('cardFallbackArt').style.display='block'">
+                        <svg class="dc-fallback-art" id="cardFallbackArt" viewBox="0 0 24 24"><path d="M6 7h12a4 4 0 0 1 3.92 3.22l.8 4.4A3.5 3.5 0 0 1 19.28 19a3.2 3.2 0 0 1-2.56-1.28L15.2 15.7a1 1 0 0 0-.8-.4H9.6a1 1 0 0 0-.8.4l-1.52 2.02A3.2 3.2 0 0 1 4.72 19a3.5 3.5 0 0 1-3.44-4.38l.8-4.4A4 4 0 0 1 6 7Zm1.5 3v1.5H6V13h1.5v1.5H9V13h1.5v-1.5H9V10H7.5Zm8.75.75a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg>
+                      </div>
+                      <div class="dc-small-img-wrap has-dc-tooltip" id="cardSmallWrap" data-tooltip="">
+                        <img class="dc-small-img" id="cardSmallImg" src="" alt="" onerror="this.parentElement.style.display='none'">
+                      </div>
+                    </div>
+                    <div class="dc-activity-meta">
+                      <div class="dc-app-title" id="cardAppTitle">Azagst</div>
+                      <div class="dc-detail-line" id="cardDetail"></div>
+                      <div class="dc-state-line" id="cardState"></div>
+                      <div class="dc-timer-row" id="cardTimerRow">
+                        <svg viewBox="0 0 24 24"><path d="M6 2h12v4.5c0 2.05-1.08 3.95-2.84 5L14 12.2l1.16.7c1.76 1.05 2.84 2.95 2.84 5V22H6v-4.1c0-2.05 1.08-3.95 2.84-5L10 12.2l-1.16-.7C7.08 10.45 6 8.55 6 6.5V2Zm2 2v2.5c0 1.35.72 2.6 1.88 3.28L12 11.04l2.12-1.26A3.8 3.8 0 0 0 16 6.5V4H8Zm0 16h8v-2.1c0-1.35-.72-2.6-1.88-3.28L12 13.36l-2.12 1.26A3.8 3.8 0 0 0 8 17.9V20Z"/></svg>
+                        <span id="cardTimerText">0:00</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="dc-buttons-col" id="cardButtonsCol" style="display: none;">
+                    <a href="#" onclick="return false;" class="dc-rpc-btn" id="cardBtn1" style="display: none;"></a>
+                    <a href="#" onclick="return false;" class="dc-rpc-btn" id="cardBtn2" style="display: none;"></a>
+                  </div>
+                </div>
+                <div class="dc-hidden-activity-notice" id="cardHiddenNotice" style="display: none;">
+                  Presencia oculta en Discord ahora mismo.
+                </div>
+              </div>
+
+              <!-- VIEW 3: SERVER MEMBER LIST ROW -->
+              <div class="dc-member-sidebar" id="viewMember" style="display: none;">
+                <div class="dc-member-role-label">EN LÍNEA — 1</div>
+                <div class="dc-member-row">
+                  <div class="dc-member-avatar-wrap">
+                    <img class="dc-member-avatar" id="memberAvatarImg" src="https://cdn.discordapp.com/embed/avatars/0.png" alt="Avatar">
+                    <div class="dc-member-status"></div>
+                  </div>
+                  <div class="dc-member-info">
+                    <div class="dc-member-name" id="memberDisplayName">Aza</div>
+                    <div class="dc-member-sub" id="memberActivitySub">
+                      <svg viewBox="0 0 24 24"><path d="M6 7h12a4 4 0 0 1 3.92 3.22l.8 4.4A3.5 3.5 0 0 1 19.28 19a3.2 3.2 0 0 1-2.56-1.28L15.2 15.7a1 1 0 0 0-.8-.4H9.6a1 1 0 0 0-.8.4l-1.52 2.02A3.2 3.2 0 0 1 4.72 19a3.5 3.5 0 0 1-3.44-4.38l.8-4.4A4 4 0 0 1 6 7Z"/></svg>
+                      <span id="memberSubText">Jugando a <strong>Azagst</strong></span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- Live Spotify Monitor -->
+            <div class="spotify-live-panel" id="lyricsStreamBox">
+              <div class="spotify-live-header">
+                <h3>🎤 Letra en vivo de Spotify</h3>
+                <span class="spotify-live-time" id="spotifyClockLabel">0:00 / 0:00</span>
+              </div>
+              <div class="live-lyric-line" id="liveLyricText">
+                Esperando reproducción en Spotify...
+              </div>
+              <div class="mini-track-bar">
+                <div class="mini-track-fill" id="miniTrackFill"></div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- Onboarding Screen (shown when no Client ID is set) -->
+  <div class="onboarding-overlay" id="onboardingOverlay">
+    <div class="onboarding-card">
+      <h2>👋 Bienvenido a XanyPresence</h2>
+      <p>Para mostrar tu música, letras o estado personalizado en Discord, necesitas conectar tu propia aplicación gratuita de Discord (toma menos de 1 minuto). <strong>Requiere tener abierta la app de escritorio de Discord</strong> (no funciona desde el navegador).</p>
+      <div class="onboarding-steps">
+        <div class="onboarding-step">
+          <span class="step-num">1</span>
+          <div>
+            Abre el <a href="https://discord.com/developers/applications" target="_blank" style="color: #8b96ff; font-weight: 600;">Discord Developer Portal</a> y haz clic en <strong>Nueva aplicación</strong> (<em>New Application</em>).
+          </div>
+        </div>
+        <div class="onboarding-step">
+          <span class="step-num">2</span>
+          <div>
+            Ponle el <strong>nombre</strong> que quieras que aparezca arriba en tu perfil (ej. <em>Spotify</em>, <em>Music</em> o tu marca) y créala.
+          </div>
+        </div>
+        <div class="onboarding-step">
+          <span class="step-num">3</span>
+          <div>
+            En el menú izquierdo entra a <strong>OAuth2</strong> → <strong>Información del cliente</strong>, copia tu <strong>ID de cliente</strong> (el número largo) y pégalo aquí abajo:
+          </div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Tu ID de cliente (Client ID)</label>
+        <input type="text" class="form-control" id="onboardingClientId" placeholder="Ej: 1577096610058604615" onkeydown="if (event.key === 'Enter') submitOnboarding()">
+      </div>
+      <div style="display: flex; gap: 10px;">
+        <button type="button" class="btn btn-secondary" id="onboardingCancelBtn" style="display: none; padding: 11px 16px;" onclick="closeOnboardingGuide()">Cerrar</button>
+        <button type="button" class="btn btn-primary" style="flex: 1; padding: 11px;" onclick="submitOnboarding()">🚀 Conectar y Empezar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let savedConfig = {};
+    let liveSpotifyState = { playing: false, sampledAt: Date.now() };
+    let discordMeta = { connected: false, clientId: '', user: null, app: null };
+    let serverClockOffsetMs = 0;
+    let customStartTime = Date.now();
+    let currentMode = 'spotify';
+    let currentView = 'popout';
+    let hasLoadedInitial = false;
+    let isDirty = false;
+
+    const DEFAULT_AVATAR = 'https://cdn.discordapp.com/embed/avatars/0.png';
+
+    function setViewMode(v) {
+      currentView = v;
+      document.getElementById('viewBtnPopout').classList.toggle('active', v === 'popout');
+      document.getElementById('viewBtnCard').classList.toggle('active', v === 'card');
+      document.getElementById('viewBtnMember').classList.toggle('active', v === 'member');
+      document.getElementById('viewPopout').style.display = v === 'popout' ? 'block' : 'none';
+      document.getElementById('viewCard').style.display = v === 'card' ? 'block' : 'none';
+      document.getElementById('viewMember').style.display = v === 'member' ? 'block' : 'none';
+    }
+
+    function setDiscordTheme(theme) {
+      const surface = document.getElementById('dcSurface');
+      surface.classList.toggle('theme-onyx', theme === 'onyx');
+      document.getElementById('themeBtnAsh').classList.toggle('active', theme === 'ash');
+      document.getElementById('themeBtnOnyx').classList.toggle('active', theme === 'onyx');
+    }
+
+    function showToast(text, type = 'success') {
+      const toast = document.getElementById('toast');
+      toast.textContent = text;
+      toast.className = `toast show ${type}`;
+      setTimeout(() => { toast.className = 'toast'; }, 3000);
+    }
+
+    function setDirty(flag) {
+      isDirty = flag;
+      document.getElementById('dirtyBadge').classList.toggle('visible', flag);
+    }
+
+    function onEditorInput() {
+      setDirty(true);
+      updatePreview();
+    }
+
+    function switchMode(mode, userInitiated = false) {
+      currentMode = mode;
+      document.getElementById('tabSpotify').classList.toggle('active', mode === 'spotify');
+      document.getElementById('tabCustom').classList.toggle('active', mode === 'custom');
+      document.getElementById('tabSettings').classList.toggle('active', mode === 'settings');
+
+      document.getElementById('sectionSpotify').style.display = mode === 'spotify' ? 'block' : 'none';
+      document.getElementById('sectionCustom').style.display = mode === 'custom' ? 'block' : 'none';
+      document.getElementById('sectionSettings').style.display = mode === 'settings' ? 'block' : 'none';
+      document.getElementById('lyricsStreamBox').style.display = mode === 'spotify' ? 'block' : 'none';
+
+      if (userInitiated && mode !== 'settings' && savedConfig.mode && mode !== savedConfig.mode) {
+        setDirty(true);
+      }
+      updatePreview();
+    }
+
+    function fmtTime(totalSec) {
+      const s = Math.max(0, Math.floor(totalSec));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const sec = String(s % 60).padStart(2, '0');
+      if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${sec}`;
+      return `${m}:${sec}`;
+    }
+
+    function resolveAssetUrl(key) {
+      const raw = (key || '').trim();
+      if (!raw) return '';
+      if (/^https?:\/\//i.test(raw) || raw.startsWith('data:')) return raw;
+      const assets = discordMeta.app?.assets || {};
+      if (assets[raw]) return assets[raw];
+      return '';
+    }
+
+    function getLiveSpotifyPositionSec() {
+      if (!liveSpotifyState || !liveSpotifyState.playing) {
+        return liveSpotifyState?.positionSec || 0;
+      }
+      const sampledAt = liveSpotifyState.sampledAt || Date.now();
+      const nowServer = Date.now() + serverClockOffsetMs;
+      const elapsedSinceSample = Math.max(0, (nowServer - sampledAt) / 1000);
+      const dur = liveSpotifyState.durationSec || 0;
+      const pos = (liveSpotifyState.positionSec || 0) + elapsedSinceSample;
+      return dur > 0 ? Math.min(dur, pos) : pos;
+    }
+
+    function handleIncomingState(data) {
+      if (typeof data.serverTime === 'number') {
+        serverClockOffsetMs = data.serverTime - Date.now();
+      }
+      if (typeof data.customStartTime === 'number') {
+        customStartTime = data.customStartTime;
+      }
+
+      discordMeta = data.discord || discordMeta;
+      liveSpotifyState = data.spotify || { playing: false };
+
+      // Header connection status
+      const discordDot = document.getElementById('discordDot');
+      const discordText = document.getElementById('discordText');
+      const appSubtitle = document.getElementById('appSubtitle');
+      const appName = discordMeta.app?.name || 'Discord RPC';
+
+      if (discordMeta.connected) {
+        discordDot.className = 'dot on';
+        const userTag = discordMeta.user?.username ? `@${discordMeta.user.username}` : 'Conectado';
+        discordText.textContent = `${userTag} · ${appName}`;
+        appSubtitle.textContent = `Conectado en vivo como ${discordMeta.user?.globalName || userTag}`;
+      } else {
+        discordDot.className = 'dot warn';
+        discordText.textContent = 'Esperando Discord...';
+        appSubtitle.textContent = `App: ${appName} · Abre Discord en tu PC`;
+      }
+
+      // Sync Settings placeholders with auto-detected Discord profile
+      if (discordMeta.user) {
+        document.getElementById('previewCustomName').placeholder = discordMeta.user.globalName || 'Aza';
+        document.getElementById('previewCustomHandle').placeholder = discordMeta.user.username || 'angstt_';
+        document.getElementById('previewCustomAvatar').placeholder = discordMeta.user.avatarUrl || 'Auto desde Discord';
+      }
+
+      if (!hasLoadedInitial && data.config) {
+        hasLoadedInitial = true;
+        applyConfigToInputs(data.config);
+      } else if (!isDirty && data.config) {
+        savedConfig = data.config;
+        document.getElementById('enabledToggle').checked = data.config.enabled !== false;
+      }
+
+      updatePreview();
+    }
+
+    function applyConfigToInputs(cfg) {
+      savedConfig = cfg;
+      document.getElementById('enabledToggle').checked = cfg.enabled !== false;
+      document.getElementById('activityType').value = String(cfg.activityType ?? 0);
+      document.getElementById('mediaSource').value = cfg.mediaSource || 'all';
+      document.getElementById('discordClientId').value = cfg.discordClientId || '';
+      document.getElementById('minUpdateIntervalMs').value = cfg.minUpdateIntervalMs || 2500;
+
+      document.getElementById('lyricPrefix').value = cfg.lyricPrefix ?? '🎤 ';
+      document.getElementById('trackPrefix').value = cfg.trackPrefix ?? '🎵 ';
+      document.getElementById('noLyricFallback').value = cfg.noLyricFallback || '';
+      document.getElementById('showProgressBar').checked = cfg.showProgressBar !== false;
+      document.getElementById('pauseWhenNotPlaying').checked = cfg.pauseWhenNotPlaying !== false;
+
+      const btns = cfg.buttons || [];
+      document.getElementById('btn1Label').value = btns[0]?.label || '';
+      document.getElementById('btn1Url').value = btns[0]?.url || '';
+      document.getElementById('btn2Label').value = btns[1]?.label || '';
+      document.getElementById('btn2Url').value = btns[1]?.url || '';
+
+      const custom = cfg.custom || {};
+      document.getElementById('customDetails').value = custom.details || '';
+      document.getElementById('customState').value = custom.state || '';
+      document.getElementById('customLargeImg').value = custom.largeImageKey || '';
+      document.getElementById('customLargeText').value = custom.largeImageText || '';
+      document.getElementById('customSmallImg').value = custom.smallImageKey || '';
+      document.getElementById('customSmallText').value = custom.smallImageText || '';
+      document.getElementById('customShowTimer').checked = custom.showTimer !== false;
+
+      const cBtns = custom.buttons || [];
+      document.getElementById('customBtn1Label').value = cBtns[0]?.label || '';
+      document.getElementById('customBtn1Url').value = cBtns[0]?.url || '';
+      document.getElementById('customBtn2Label').value = cBtns[1]?.label || '';
+      document.getElementById('customBtn2Url').value = cBtns[1]?.url || '';
+
+      const p = cfg.previewProfile || {};
+      document.getElementById('previewCustomName').value = p.name || '';
+      document.getElementById('previewCustomHandle').value = p.handle || '';
+      document.getElementById('previewCustomAvatar').value = p.avatar || '';
+      document.getElementById('previewBannerColor').value = p.banner || '';
+
+      setDirty(false);
+      switchMode(cfg.mode || 'custom', false);
+      const needsOnboarding = !cfg.discordClientId || cfg.discordClientId === 'PEGA_AQUI_TU_CLIENT_ID';
+      document.getElementById('onboardingCancelBtn').style.display = needsOnboarding ? 'none' : 'inline-flex';
+      document.getElementById('onboardingOverlay').classList.toggle('show', needsOnboarding);
+    }
+
+    function openOnboardingGuide() {
+      const currentId = document.getElementById('discordClientId').value.trim();
+      document.getElementById('onboardingClientId').value = currentId;
+      document.getElementById('onboardingCancelBtn').style.display = currentId ? 'inline-flex' : 'none';
+      document.getElementById('onboardingOverlay').classList.add('show');
+    }
+
+    function closeOnboardingGuide() {
+      document.getElementById('onboardingOverlay').classList.remove('show');
+    }
+
+    async function submitOnboarding() {
+      const id = document.getElementById('onboardingClientId').value.trim();
+      if (!/^\d{15,22}$/.test(id)) {
+        showToast('Introduce un Application ID válido (15 a 22 dígitos)', 'error');
+        return;
+      }
+      document.getElementById('discordClientId').value = id;
+      await saveConfig();
+      document.getElementById('onboardingOverlay').classList.remove('show');
+    }
+
+    function applyCardView(prefix, data) {
+      const appTitleEl = document.getElementById(`${prefix}AppTitle`);
+      const verbEl = document.getElementById(`${prefix}ActivityVerb`);
+      if (verbEl) verbEl.textContent = data.verbLabel || 'Jugando';
+      const detailEl = document.getElementById(`${prefix}Detail`);
+      const stateEl = document.getElementById(`${prefix}State`);
+      const largeWrap = document.getElementById(`${prefix}LargeWrap`);
+      const largeImg = document.getElementById(`${prefix}LargeImg`);
+      const fallbackArt = document.getElementById(`${prefix}FallbackArt`);
+      const smallWrap = document.getElementById(`${prefix}SmallWrap`);
+      const smallImg = document.getElementById(`${prefix}SmallImg`);
+      const timerRow = document.getElementById(`${prefix}TimerRow`);
+      const timerText = document.getElementById(`${prefix}TimerText`);
+      const btnsCol = document.getElementById(`${prefix}ButtonsCol`);
+      const btn1 = document.getElementById(`${prefix}Btn1`);
+      const btn2 = document.getElementById(`${prefix}Btn2`);
+
+      appTitleEl.textContent = data.appName;
+      detailEl.textContent = data.details || '';
+      detailEl.style.display = data.details ? 'block' : 'none';
+      stateEl.textContent = data.state || '';
+      stateEl.style.display = data.state ? 'block' : 'none';
+
+      largeWrap.setAttribute('data-tooltip', data.largeText || '');
+      if (data.largeUrl) {
+        largeImg.src = data.largeUrl;
+        largeImg.style.display = 'block';
+        fallbackArt.style.display = 'none';
+      } else {
+        largeImg.style.display = 'none';
+        fallbackArt.style.display = 'block';
+      }
+
+      smallWrap.setAttribute('data-tooltip', data.smallText || '');
+      if (data.smallUrl) {
+        smallImg.src = data.smallUrl;
+        smallWrap.style.display = 'block';
+      } else {
+        smallWrap.style.display = 'none';
+      }
+
+      if (data.timerText) {
+        timerRow.style.display = 'flex';
+        timerText.textContent = data.timerText;
+      } else {
+        timerRow.style.display = 'none';
+      }
+
+      const validBtns = (data.buttons || []).filter((b) => b.label);
+      if (validBtns.length > 0) {
+        btnsCol.style.display = 'flex';
+        btn1.style.display = validBtns[0] ? 'flex' : 'none';
+        btn1.textContent = validBtns[0]?.label || '';
+        btn2.style.display = validBtns[1] ? 'flex' : 'none';
+        btn2.textContent = validBtns[1]?.label || '';
+      } else {
+        btnsCol.style.display = 'none';
+      }
+    }
+
+    function updatePreview() {
+      const effectiveMode = currentMode === 'settings' ? (savedConfig.mode || 'spotify') : currentMode;
+      const enabled = document.getElementById('enabledToggle').checked;
+
+      // Resolve Profile Identity (Manual override -> Live Discord IPC -> Fallback)
+      const manualName = document.getElementById('previewCustomName').value.trim();
+      const manualHandle = document.getElementById('previewCustomHandle').value.trim().replace(/^@/, '');
+      const manualAvatar = document.getElementById('previewCustomAvatar').value.trim();
+      const manualBanner = document.getElementById('previewBannerColor').value.trim();
+
+      const displayName = manualName || discordMeta.user?.globalName || 'Aza';
+      const username = manualHandle || discordMeta.user?.username || 'angstt_';
+      const avatarUrl = manualAvatar || discordMeta.user?.avatarUrl || DEFAULT_AVATAR;
+
+      document.getElementById('dcDisplayName').textContent = displayName;
+      document.getElementById('dcUsername').textContent = username;
+      document.getElementById('dcAvatarImg').src = avatarUrl;
+      document.getElementById('memberAvatarImg').src = avatarUrl;
+      document.getElementById('memberDisplayName').textContent = displayName;
+
+      // Banner
+      const bannerEl = document.getElementById('dcBanner');
+      if (manualBanner) {
+        if (/^https?:\/\//i.test(manualBanner)) {
+          bannerEl.style.backgroundImage = `url("${manualBanner}")`;
+          bannerEl.style.backgroundColor = '#191a20';
+        } else {
+          bannerEl.style.backgroundImage = 'none';
+          bannerEl.style.backgroundColor = manualBanner;
+        }
+      } else if (discordMeta.user?.bannerUrl) {
+        bannerEl.style.backgroundImage = `url("${discordMeta.user.bannerUrl}")`;
+      } else {
+        bannerEl.style.backgroundImage = 'none';
+        bannerEl.style.backgroundColor = discordMeta.user?.accentColor || '#191a20';
+      }
+
+      const appName = discordMeta.app?.name || 'Azagst';
+      const appIcon = discordMeta.app?.iconUrl || '';
+      const activityTypeVal = Number(document.getElementById('activityType').value);
+      const verbLabels = { 0: 'Jugando', 2: 'Escuchando', 3: 'Viendo', 5: 'Compitiendo' };
+      const memberVerbs = { 0: 'Jugando a', 2: 'Escuchando', 3: 'Viendo', 5: 'Compitiendo en' };
+      const verbLabel = verbLabels[activityTypeVal] || 'Jugando';
+      const memberVerb = memberVerbs[activityTypeVal] || 'Jugando a';
+
+      let isHidden = !enabled;
+      let cardData = {
+        verbLabel,
+        appName,
+        details: '',
+        state: '',
+        largeUrl: '',
+        largeText: '',
+        smallUrl: '',
+        smallText: '',
+        timerText: '',
+        buttons: [],
+      };
+
+      if (effectiveMode === 'spotify') {
+        const lyricPfx = document.getElementById('lyricPrefix').value ?? '';
+        const trackPfx = document.getElementById('trackPrefix').value ?? '';
+        const showTimer = document.getElementById('showProgressBar').checked;
+        const pauseWhenIdle = document.getElementById('pauseWhenNotPlaying').checked;
+
+        const pos = getLiveSpotifyPositionSec();
+        const dur = liveSpotifyState.durationSec || 0;
+
+        // Live Spotify monitor panel
+        const lyricMonitor = document.getElementById('liveLyricText');
+        const clockLabel = document.getElementById('spotifyClockLabel');
+        const miniFill = document.getElementById('miniTrackFill');
+
+        if (liveSpotifyState.playing && liveSpotifyState.title) {
+          lyricMonitor.textContent = liveSpotifyState.currentLyric || `${liveSpotifyState.title} — ${liveSpotifyState.artist || ''}`;
+          clockLabel.textContent = `${fmtTime(pos)} / ${fmtTime(dur)}`;
+          miniFill.style.width = dur > 0 ? `${Math.min(100, (pos / dur) * 100)}%` : '0%';
+
+          cardData.details = liveSpotifyState.currentLyric
+            ? `${lyricPfx}${liveSpotifyState.currentLyric}`
+            : `${trackPfx}${liveSpotifyState.title}`;
+          cardData.state = `${liveSpotifyState.title} — ${liveSpotifyState.artist || ''}`;
+          cardData.largeUrl = (liveSpotifyState.coverUrl && liveSpotifyState.coverUrl !== 'spotify')
+            ? liveSpotifyState.coverUrl
+            : appIcon;
+          cardData.largeText = liveSpotifyState.album || liveSpotifyState.title || 'Spotify';
+
+          if (showTimer && dur > 0) {
+            const remaining = Math.max(0, dur - pos);
+            cardData.timerText = fmtTime(remaining);
+          }
+        } else {
+          lyricMonitor.textContent = 'Spotify está en pausa o cerrado.';
+          clockLabel.textContent = '0:00 / 0:00';
+          miniFill.style.width = '0%';
+
+          if (pauseWhenIdle) {
+            isHidden = true;
+          } else {
+            cardData.details = 'Spotify en pausa';
+            cardData.state = 'Sin reproducción activa';
+            cardData.largeUrl = appIcon;
+          }
+        }
+
+        cardData.buttons = [
+          { label: document.getElementById('btn1Label').value.trim() },
+          { label: document.getElementById('btn2Label').value.trim() },
+        ];
+      } else {
+        // Custom mode
+        const noLyricText = document.getElementById('noLyricFallback').value.trim();
+        const resolveCustomVars = (str) => {
+          if (!str) return '';
+          if (!/\{(letra|cancion|artista|album)\}/i.test(str)) return str;
+          if (liveSpotifyState.playing && liveSpotifyState.title) {
+            return str
+              .replace(/\{letra\}/gi, liveSpotifyState.currentLyric || noLyricText || liveSpotifyState.title || '')
+              .replace(/\{cancion\}/gi, liveSpotifyState.title || '')
+              .replace(/\{artista\}/gi, liveSpotifyState.artist || '')
+              .replace(/\{album\}/gi, liveSpotifyState.album || '');
+          }
+          return str
+            .replace(/\{letra\}/gi, 'Spotify en pausa')
+            .replace(/\{cancion\}/gi, 'Sin reproducción')
+            .replace(/\{artista\}/gi, '')
+            .replace(/\{album\}/gi, '');
+        };
+
+        cardData.details = resolveCustomVars(document.getElementById('customDetails').value);
+        cardData.state = resolveCustomVars(document.getElementById('customState').value);
+        cardData.largeUrl = resolveAssetUrl(document.getElementById('customLargeImg').value) || appIcon;
+        cardData.largeText = document.getElementById('customLargeText').value.trim();
+        cardData.smallUrl = resolveAssetUrl(document.getElementById('customSmallImg').value);
+        cardData.smallText = document.getElementById('customSmallText').value.trim();
+
+        if (document.getElementById('customShowTimer').checked) {
+          const nowServer = Date.now() + serverClockOffsetMs;
+          const elapsedSec = Math.max(0, (nowServer - customStartTime) / 1000);
+          cardData.timerText = fmtTime(elapsedSec);
+        }
+
+        cardData.buttons = [
+          { label: document.getElementById('customBtn1Label').value.trim() },
+          { label: document.getElementById('customBtn2Label').value.trim() },
+        ];
+      }
+
+      document.getElementById('popoutActivityCard').style.display = isHidden ? 'none' : 'block';
+      document.getElementById('popoutHiddenNotice').style.display = isHidden ? 'block' : 'none';
+      document.getElementById('standaloneActivityCard').style.display = isHidden ? 'none' : 'block';
+      document.getElementById('cardHiddenNotice').style.display = isHidden ? 'block' : 'none';
+
+      const memberSub = document.getElementById('memberActivitySub');
+      const memberSubText = document.getElementById('memberSubText');
+      if (isHidden) {
+        memberSub.style.display = 'none';
+      } else {
+        memberSub.style.display = 'flex';
+        memberSubText.innerHTML = `${memberVerb} <strong>${appName.replace(/</g, '&lt;')}</strong>`;
+      }
+
+      if (!isHidden) {
+        applyCardView('popout', cardData);
+        applyCardView('card', cardData);
+      }
+    }
+
+    async function toggleEnabled() {
+      const enabled = document.getElementById('enabledToggle').checked;
+      updatePreview();
+      try {
+        const res = await fetch('/api/toggle', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled }),
+        });
+        if (res.ok) {
+          savedConfig.enabled = enabled;
+          showToast(enabled ? 'Presencia activada en Discord' : 'Presencia ocultada en Discord', 'success');
+        }
+      } catch {
+        showToast('Error al alternar presencia', 'error');
+      }
+    }
+
+    async function resetCustomTimer() {
+      try {
+        const res = await fetch('/api/reset-timer', { method: 'POST' });
+        if (res.ok) {
+          const data = await res.json();
+          customStartTime = data.customStartTime || Date.now();
+          updatePreview();
+          showToast('Cronómetro reiniciado a 0:00');
+        }
+      } catch {
+        showToast('No se pudo reiniciar el cronómetro', 'error');
+      }
+    }
+
+    let uploadTargetInputId = null;
+    let uploadTargetBtn = null;
+
+    function triggerImageUpload(inputId, btnEl) {
+      uploadTargetInputId = inputId;
+      uploadTargetBtn = btnEl;
+      const fileInput = document.getElementById('rpcImageFileInput');
+      fileInput.value = '';
+      fileInput.click();
+    }
+
+    function handleImageFileSelected(event) {
+      const file = event.target.files?.[0];
+      if (!file || !uploadTargetInputId) return;
+      if (file.size > 8 * 1024 * 1024) {
+        showToast('La imagen supera el límite de 8 MB', 'error');
+        return;
+      }
+
+      const btn = uploadTargetBtn;
+      const targetId = uploadTargetInputId;
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Subiendo...';
+      }
+
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const res = await fetch('/api/upload-image', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ filename: file.name, dataUrl: reader.result }),
+          });
+          const data = await res.json();
+          if (res.ok && data.url) {
+            document.getElementById(targetId).value = data.url;
+            onEditorInput();
+            showToast('¡Imagen subida! Pulsa Guardar y Aplicar');
+          } else {
+            showToast(data.error || 'No se pudo subir la imagen', 'error');
+          }
+        } catch {
+          showToast('Error al subir la imagen', 'error');
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = '📁 Subir';
+          }
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function saveConfig() {
+      const btn = document.getElementById('saveBtn');
+      btn.textContent = 'Aplicando...';
+      btn.disabled = true;
+
+      const payload = {
+        enabled: document.getElementById('enabledToggle').checked,
+        mode: currentMode === 'settings' ? (savedConfig.mode || 'custom') : currentMode,
+        activityType: Number(document.getElementById('activityType').value) || 0,
+        mediaSource: document.getElementById('mediaSource').value || 'all',
+        discordClientId: document.getElementById('discordClientId').value.trim(),
+        minUpdateIntervalMs: Number(document.getElementById('minUpdateIntervalMs').value) || 2500,
+        lyricPrefix: document.getElementById('lyricPrefix').value,
+        trackPrefix: document.getElementById('trackPrefix').value,
+        noLyricFallback: document.getElementById('noLyricFallback').value.trim(),
+        showProgressBar: document.getElementById('showProgressBar').checked,
+        pauseWhenNotPlaying: document.getElementById('pauseWhenNotPlaying').checked,
+        buttons: [],
+        previewProfile: {
+          name: document.getElementById('previewCustomName').value.trim(),
+          handle: document.getElementById('previewCustomHandle').value.trim().replace(/^@/, ''),
+          avatar: document.getElementById('previewCustomAvatar').value.trim(),
+          banner: document.getElementById('previewBannerColor').value.trim(),
+        },
+        custom: {
+          details: document.getElementById('customDetails').value,
+          state: document.getElementById('customState').value,
+          largeImageKey: document.getElementById('customLargeImg').value.trim(),
+          largeImageText: document.getElementById('customLargeText').value.trim(),
+          smallImageKey: document.getElementById('customSmallImg').value.trim(),
+          smallImageText: document.getElementById('customSmallText').value.trim(),
+          showTimer: document.getElementById('customShowTimer').checked,
+          buttons: [],
+        },
+      };
+
+      const b1 = { label: document.getElementById('btn1Label').value.trim(), url: document.getElementById('btn1Url').value.trim() };
+      const b2 = { label: document.getElementById('btn2Label').value.trim(), url: document.getElementById('btn2Url').value.trim() };
+      if (b1.label && b1.url) payload.buttons.push(b1);
+      if (b2.label && b2.url) payload.buttons.push(b2);
+
+      const cb1 = { label: document.getElementById('customBtn1Label').value.trim(), url: document.getElementById('customBtn1Url').value.trim() };
+      const cb2 = { label: document.getElementById('customBtn2Label').value.trim(), url: document.getElementById('customBtn2Url').value.trim() };
+      if (cb1.label && cb1.url) payload.custom.buttons.push(cb1);
+      if (cb2.label && cb2.url) payload.custom.buttons.push(cb2);
+
+      try {
+        const res = await fetch('/api/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (res.ok) {
+          savedConfig = payload;
+          setDirty(false);
+          showToast('¡Cambios guardados y aplicados en Discord!');
+        } else {
+          const err = await res.json();
+          showToast(err.error || 'No se pudo guardar', 'error');
+        }
+      } catch {
+        showToast('Error de conexión con el servidor local', 'error');
+      } finally {
+        btn.textContent = '💾 Guardar y Aplicar';
+        btn.disabled = false;
+      }
+    }
+
+    // Ctrl+S shortcut
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void saveConfig();
+      }
+    });
+
+    // Real-time SSE connection with automatic fallback polling
+    let fallbackPollTimer = null;
+    async function fetchStateFallback() {
+      try {
+        const res = await fetch('/api/state');
+        if (res.ok) handleIncomingState(await res.json());
+      } catch {}
+    }
+
+    function connectSSE() {
+      if (typeof EventSource === 'undefined') {
+        void fetchStateFallback();
+        fallbackPollTimer = setInterval(fetchStateFallback, 1000);
+        return;
+      }
+
+      const es = new EventSource('/api/events');
+      es.addEventListener('state', (ev) => {
+        if (fallbackPollTimer) {
+          clearInterval(fallbackPollTimer);
+          fallbackPollTimer = null;
+        }
+        try {
+          handleIncomingState(JSON.parse(ev.data));
+        } catch {}
+      });
+      es.onerror = () => {
+        if (!fallbackPollTimer) {
+          void fetchStateFallback();
+          fallbackPollTimer = setInterval(fetchStateFallback, 1000);
+        }
+      };
+    }
+
+    connectSSE();
+    // Smooth 200ms client clock interpolation for real-time timers & progress bar
+    setInterval(updatePreview, 200);
+  </script>
+</body>
+</html>
