@@ -72,7 +72,7 @@ const sseClients = new Set();
 let customStartTime = Date.now();
 
 function getSpotifyState() {
-  const source = ['all', 'spotify', 'browser'].includes(config.mediaSource) ? config.mediaSource : 'all';
+  const source = ['all', 'spotify', 'youtube', 'soundcloud', 'applemusic', 'browser'].includes(config.mediaSource) ? config.mediaSource : 'all';
   return new Promise((resolvePromise) => {
     execFile(
       'powershell.exe',
@@ -623,6 +623,30 @@ function startWebServer(listenPort = Number(config.port) || 3550) {
       } catch {
         res.writeHead(500, { 'Content-Type': 'text/plain' });
         res.end('Error al cargar la interfaz web.');
+      }
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/icon.png') {
+      try {
+        const iconBuf = readFileSync(resolve(__dirname, 'public', 'icon.png'));
+        res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=3600' });
+        res.end(iconBuf);
+      } catch {
+        res.writeHead(404);
+        res.end();
+      }
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/xanyclub-logo.webp') {
+      try {
+        const logoBuf = readFileSync(resolve(__dirname, 'public', 'xanyclub-logo.webp'));
+        res.writeHead(200, { 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=3600' });
+        res.end(logoBuf);
+      } catch {
+        res.writeHead(404);
+        res.end();
       }
       return;
     }

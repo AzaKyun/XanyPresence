@@ -24,7 +24,7 @@ if (!gotLock) {
 }
 
 function getIcon() {
-  const iconPath = path.join(__dirname, 'public', 'icon.png');
+  const iconPath = path.join(__dirname, 'public', 'icon.ico');
   return nativeImage.createFromPath(iconPath);
 }
 
