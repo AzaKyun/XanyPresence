@@ -378,9 +378,21 @@ async function connectRpc() {
 function sanitizeButtons(buttons) {
   if (!Array.isArray(buttons)) return undefined;
   const filtered = buttons
-    .filter((b) => b && b.label && b.url && /^https?:\/\//i.test(b.url))
+    .filter((b) => b && b.label && b.url)
     .slice(0, 2)
-    .map((b) => ({ label: String(b.label).slice(0, 32), url: String(b.url) }));
+    .map((b) => {
+      const rawUrl = String(b.url).trim();
+      const normalizedUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
+      return { label: String(b.label).trim().slice(0, 32), url: normalizedUrl };
+    })
+    .filter((b) => {
+      try {
+        const u = new URL(b.url);
+        return u.protocol === 'http:' || u.protocol === 'https:';
+      } catch {
+        return false;
+      }
+    });
   return filtered.length > 0 ? filtered : undefined;
 }
 
