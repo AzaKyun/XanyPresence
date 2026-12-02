@@ -1,7 +1,8 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { resolve, dirname } from 'node:path';
+import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import RPC from 'discord-rpc';
 
@@ -9,6 +10,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const dataDir = process.env.XANY_DATA_DIR || __dirname;
 if (!existsSync(dataDir)) mkdirSync(dataDir, { recursive: true });
 const configPath = resolve(dataDir, 'config.json');
+const smtcSourcePath = resolve(dataDir, 'smtc-source.txt');
 const publicHtmlPath = resolve(__dirname, 'public', 'index.html');
 const bundledSmtcPath = resolve(__dirname, 'smtc.ps1');
 const smtcScript = resolve(dataDir, 'smtc.ps1');
@@ -22,14 +24,23 @@ const DEFAULT_CONFIG = {
   enabled: true,
   mode: 'custom',
   activityType: 0,
+  statusDisplayType: 0,
   mediaSource: 'all',
   minUpdateIntervalMs: 2500,
   showProgressBar: true,
   pauseWhenNotPlaying: true,
   lyricPrefix: '🎤 ',
   trackPrefix: '🎵 ',
-  noLyricFallback: 'Esta mierda no tiene letrazzz',
+  noLyricFallback: 'Sin letra sincronizada',
+  openAtLogin: false,
   buttons: [],
+  presets: [],
+  afk: {
+    enabled: false,
+    minutes: 10,
+    details: '💤 Ausente (AFK)',
+    state: 'Vuelvo enseguida',
+  },
   previewProfile: { name: '', handle: '', avatar: '', banner: '' },
   custom: {
     details: '🎵 {cancion}',
@@ -39,21 +50,45 @@ const DEFAULT_CONFIG = {
     smallImageKey: '',
     smallImageText: '',
     showTimer: true,
+    timerMode: 'elapsed',
+    countdownTarget: '',
+    partySize: 0,
+    partyMax: 0,
     buttons: [],
   },
 };
 
 let config = existsSync(configPath)
-  ? { ...DEFAULT_CONFIG, ...JSON.parse(readFileSync(configPath, 'utf8')) }
+  ? {
+      ...DEFAULT_CONFIG,
+      ...JSON.parse(readFileSync(configPath, 'utf8')),
+      afk: { ...DEFAULT_CONFIG.afk, ...(JSON.parse(readFileSync(configPath, 'utf8')).afk || {}) },
+      previewProfile: { ...DEFAULT_CONFIG.previewProfile, ...(JSON.parse(readFileSync(configPath, 'utf8')).previewProfile || {}) },
+      custom: { ...DEFAULT_CONFIG.custom, ...(JSON.parse(readFileSync(configPath, 'utf8')).custom || {}) },
+    }
   : { ...DEFAULT_CONFIG };
 if (!existsSync(configPath)) {
   writeFileSync(configPath, JSON.stringify(config, null, 2), 'utf8');
 }
 
+function syncSmtcSourceFile() {
+  const source = ['all', 'spotify', 'youtube', 'soundcloud', 'applemusic', 'browser'].includes(config.mediaSource)
+    ? config.mediaSource
+    : 'all';
+  try {
+    writeFileSync(smtcSourcePath, source, 'utf8');
+  } catch {}
+}
+syncSmtcSourceFile();
+
 function saveConfigToFile(newConfig) {
   config = {
     ...config,
     ...newConfig,
+    afk: {
+      ...(config.afk || DEFAULT_CONFIG.afk),
+      ...(newConfig.afk || {}),
+    },
     previewProfile: {
       ...(config.previewProfile || {}),
       ...(newConfig.previewProfile || {}),
@@ -64,29 +99,42 @@ function saveConfigToFile(newConfig) {
     },
   };
   writeFileSync(configPath, JSON.stringify(config, null, 2), 'utf8');
+  syncSmtcSourceFile();
 }
 
 const trackCache = new Map();
 const appMetadataCache = new Map();
 const sseClients = new Set();
 let customStartTime = Date.now();
+let latestSpotifyState = { playing: false, sampledAt: Date.now(), activeWindow: '' };
+let smtcDaemon = null;
 
-function getSpotifyState() {
-  const source = ['all', 'spotify', 'youtube', 'soundcloud', 'applemusic', 'browser'].includes(config.mediaSource) ? config.mediaSource : 'all';
-  return new Promise((resolvePromise) => {
-    execFile(
-      'powershell.exe',
-      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', smtcScript, '-Source', source],
-      { timeout: 3000, windowsHide: true, encoding: 'utf8' },
-      (err, stdout) => {
-        if (err || !stdout) return resolvePromise({ playing: false });
-        try {
-          resolvePromise(JSON.parse(stdout.trim()));
-        } catch {
-          resolvePromise({ playing: false });
-        }
-      }
-    );
+function startSmtcDaemon() {
+  if (smtcDaemon) return;
+  syncSmtcSourceFile();
+  smtcDaemon = spawn(
+    'powershell.exe',
+    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', smtcScript, '-SourceFile', smtcSourcePath],
+    { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
+  );
+
+  const rl = createInterface({ input: smtcDaemon.stdout });
+  rl.on('line', (line) => {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('{')) return;
+    try {
+      const parsed = JSON.parse(trimmed);
+      latestSpotifyState = {
+        ...latestSpotifyState,
+        ...parsed,
+        sampledAt: Date.now(),
+      };
+    } catch {}
+  });
+
+  smtcDaemon.on('exit', () => {
+    smtcDaemon = null;
+    setTimeout(startSmtcDaemon, 1500);
   });
 }
 
@@ -226,17 +274,21 @@ async function fetchAppMetadata(clientId) {
   return meta;
 }
 
-function getCurrentLyric(lyrics, positionSec) {
-  if (!lyrics || lyrics.length === 0) return null;
-  let current = null;
-  for (const line of lyrics) {
-    if (line.timeSec <= positionSec + 0.3) {
-      current = line.text;
+function getLyricWindow(lyrics, positionSec) {
+  if (!lyrics || lyrics.length === 0) return { prevLyric: null, currentLyric: null, nextLyric: null };
+  let idx = -1;
+  for (let i = 0; i < lyrics.length; i++) {
+    if (lyrics[i].timeSec <= positionSec + 0.3) {
+      idx = i;
     } else {
       break;
     }
   }
-  return current;
+  return {
+    prevLyric: idx > 0 ? lyrics[idx - 1].text : null,
+    currentLyric: idx >= 0 ? lyrics[idx].text : null,
+    nextLyric: idx + 1 < lyrics.length ? lyrics[idx + 1].text : null,
+  };
 }
 
 function formatDiscordUser(user) {
@@ -277,9 +329,9 @@ let currentAppMeta = null;
 let lastSentKey = '';
 let lastUpdateAt = 0;
 let currentActivity = null;
-let latestSpotifyState = { playing: false, sampledAt: Date.now() };
 let tickInFlight = false;
 let lastBroadcastSignature = '';
+let rpcStatus = { lastOkAt: null, lastError: null, isAfk: false };
 
 function buildPublicState() {
   return {
@@ -291,6 +343,7 @@ function buildPublicState() {
       user: connectedUser,
       app: currentAppMeta,
     },
+    rpcStatus,
     spotify: latestSpotifyState,
     activity: currentActivity,
     customStartTime,
@@ -303,10 +356,13 @@ function broadcastState(force = false) {
   const sig = JSON.stringify({
     config: payload.config,
     discord: payload.discord,
+    rpcStatus: payload.rpcStatus,
     playing: payload.spotify?.playing,
     title: payload.spotify?.title,
     artist: payload.spotify?.artist,
     lyric: payload.spotify?.currentLyric,
+    nextLyric: payload.spotify?.nextLyric,
+    activeWindow: payload.spotify?.activeWindow,
     pos: Math.floor((payload.spotify?.positionSec || 0) * 2),
     dur: payload.spotify?.durationSec,
     activity: payload.activity,
@@ -353,6 +409,7 @@ async function connectRpc() {
 
   rpc.on('ready', () => {
     rpcReady = true;
+    rpcStatus.lastError = null;
     connectedUser = formatDiscordUser(rpc.user);
     console.log('✅ Conectado a Discord Rich Presence con Client ID:', config.discordClientId);
     broadcastState(true);
@@ -402,9 +459,15 @@ function getActivityType() {
   return VALID_ACTIVITY_TYPES.has(t) ? t : 0;
 }
 
+function getStatusDisplayType() {
+  const s = Number(config.statusDisplayType);
+  return [0, 1, 2].includes(s) ? s : 0;
+}
+
 async function sendRpcActivity(activity) {
   const payload = {
     type: getActivityType(),
+    status_display_type: getStatusDisplayType(),
     details: activity.details,
     state: activity.state,
     instance: !!activity.instance,
@@ -428,6 +491,12 @@ async function sendRpcActivity(activity) {
       small_text: activity.smallImageText,
     };
   }
+  if (activity.partySize > 0 && activity.partyMax >= activity.partySize) {
+    payload.party = {
+      id: 'xany_party',
+      size: [Number(activity.partySize), Number(activity.partyMax)],
+    };
+  }
   if (activity.buttons) {
     payload.buttons = activity.buttons;
   }
@@ -435,6 +504,51 @@ async function sendRpcActivity(activity) {
     pid: process.pid,
     activity: payload,
   });
+}
+
+function resolveDynamicVars(str, spData) {
+  if (!str) return '';
+  const nowDate = new Date();
+  const hora = nowDate.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  const fecha = nowDate.toLocaleDateString('es-ES');
+  const activeWin = latestSpotifyState.activeWindow || 'Escritorio';
+  const noLyricText = config.noLyricFallback ? String(config.noLyricFallback).trim() : '';
+
+  let out = String(str)
+    .replace(/\{hora\}/gi, hora)
+    .replace(/\{fecha\}/gi, fecha)
+    .replace(/\{ventana\}/gi, activeWin);
+
+  if (spData && spData.playing && spData.title) {
+    out = out
+      .replace(/\{letra\}/gi, spData.currentLyric || noLyricText || spData.title || '')
+      .replace(/\{cancion\}/gi, spData.title || '')
+      .replace(/\{artista\}/gi, spData.artist || '')
+      .replace(/\{album\}/gi, spData.album || '')
+      .replace(/\{portada\}/gi, spData.coverUrl && spData.coverUrl !== 'spotify' ? spData.coverUrl : '');
+  } else {
+    out = out
+      .replace(/\{letra\}/gi, 'Spotify en pausa')
+      .replace(/\{cancion\}/gi, 'Sin reproducción')
+      .replace(/\{artista\}/gi, '')
+      .replace(/\{album\}/gi, '')
+      .replace(/\{portada\}/gi, '');
+  }
+  return out.trim();
+}
+
+function parseCountdownTarget(targetStr) {
+  if (!targetStr) return null;
+  const s = String(targetStr).trim();
+  if (/^\d{1,2}:\d{2}$/.test(s)) {
+    const [hh, mm] = s.split(':').map(Number);
+    const d = new Date();
+    d.setHours(hh, mm, 0, 0);
+    if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
+    return d.getTime();
+  }
+  const ms = Date.parse(s);
+  return Number.isFinite(ms) && ms > Date.now() ? ms : null;
 }
 
 async function tick(force = false) {
@@ -455,60 +569,81 @@ async function tick(force = false) {
     const now = Date.now();
     const minInterval = Math.max(1500, Number(config.minUpdateIntervalMs) || 2500);
 
+    // Check Auto-AFK
+    const idleSec = typeof globalThis.__xanyIdleSec === 'function' ? globalThis.__xanyIdleSec() : 0;
+    const afkThreshold = Math.max(1, Number(config.afk?.minutes) || 10) * 60;
+    if (config.afk?.enabled && idleSec >= afkThreshold) {
+      rpcStatus.isAfk = true;
+      const afkActivity = {
+        details: (config.afk.details || '💤 Ausente (AFK)').slice(0, 128),
+        state: (config.afk.state || 'Vuelvo enseguida').slice(0, 128),
+        largeImageKey: config.custom?.largeImageKey || undefined,
+        startTimestamp: now - idleSec * 1000,
+        instance: false,
+      };
+      const sendKey = `AFK|${afkActivity.details}|${afkActivity.state}`;
+      if (rpcReady && rpc && (sendKey !== lastSentKey || force)) {
+        try {
+          await sendRpcActivity(afkActivity);
+          lastSentKey = sendKey;
+          lastUpdateAt = now;
+          currentActivity = afkActivity;
+          rpcStatus.lastOkAt = now;
+          rpcStatus.lastError = null;
+          broadcastState(true);
+        } catch (e) {
+          rpcStatus.lastError = e?.message || 'Error al enviar AFK';
+        }
+      } else {
+        currentActivity = afkActivity;
+        broadcastState();
+      }
+      return;
+    }
+    rpcStatus.isAfk = false;
+
+    // Fetch live lyrics if Spotify/media is playing
+    const spState = latestSpotifyState;
+    if (spState.playing && spState.title) {
+      const assets = await fetchTrackAssets(spState.artist || '', spState.title || '', spState.album || '');
+      const pos = spState.positionSec + Math.max(0, (now - (spState.sampledAt || now)) / 1000);
+      const { prevLyric, currentLyric, nextLyric } = getLyricWindow(assets.lyrics, pos);
+      latestSpotifyState.coverUrl = assets.coverUrl;
+      latestSpotifyState.prevLyric = prevLyric;
+      latestSpotifyState.currentLyric = currentLyric;
+      latestSpotifyState.nextLyric = nextLyric;
+    } else {
+      latestSpotifyState.prevLyric = null;
+      latestSpotifyState.currentLyric = null;
+      latestSpotifyState.nextLyric = null;
+    }
+
     // MODO CUSTOM
     if (config.mode === 'custom') {
       const custom = config.custom || {};
-      let rawDetails = custom.details ? String(custom.details) : '';
-      let rawState = custom.state ? String(custom.state) : '';
-
-      const usesSpotifyVars = /\{(letra|cancion|artista|album)\}/i.test(`${rawDetails} ${rawState}`);
-      if (usesSpotifyVars) {
-        const spState = await getSpotifyState();
-        const sampledAt = Date.now();
-        latestSpotifyState = { ...spState, sampledAt };
-
-        if (spState.playing && spState.title) {
-          const assets = await fetchTrackAssets(spState.artist || '', spState.title || '', spState.album || '');
-          const lyricLine = getCurrentLyric(assets.lyrics, spState.positionSec || 0);
-          latestSpotifyState.coverUrl = assets.coverUrl;
-          latestSpotifyState.currentLyric = lyricLine;
-
-          const noLyricText = config.noLyricFallback ? String(config.noLyricFallback).trim() : '';
-          const replaceVars = (str) =>
-            str
-              .replace(/\{letra\}/gi, lyricLine || noLyricText || spState.title || '')
-              .replace(/\{cancion\}/gi, spState.title || '')
-              .replace(/\{artista\}/gi, spState.artist || '')
-              .replace(/\{album\}/gi, spState.album || '');
-
-          rawDetails = replaceVars(rawDetails);
-          rawState = replaceVars(rawState);
-        } else {
-          latestSpotifyState.currentLyric = null;
-          const clearVars = (str) =>
-            str
-              .replace(/\{letra\}/gi, 'Spotify en pausa')
-              .replace(/\{cancion\}/gi, 'Sin reproducción')
-              .replace(/\{artista\}/gi, '')
-              .replace(/\{album\}/gi, '');
-
-          rawDetails = clearVars(rawDetails);
-          rawState = clearVars(rawState);
-        }
-      }
+      const resolvedDetails = resolveDynamicVars(custom.details || '', latestSpotifyState);
+      const resolvedState = resolveDynamicVars(custom.state || '', latestSpotifyState);
+      const resolvedLargeImg = resolveDynamicVars(custom.largeImageKey || '', latestSpotifyState) || undefined;
+      const resolvedSmallImg = resolveDynamicVars(custom.smallImageKey || '', latestSpotifyState) || undefined;
 
       const activity = {
-        details: rawDetails ? rawDetails.slice(0, 128) : undefined,
-        state: rawState ? rawState.slice(0, 128) : undefined,
-        largeImageKey: custom.largeImageKey || undefined,
+        details: resolvedDetails ? resolvedDetails.slice(0, 128) : undefined,
+        state: resolvedState ? resolvedState.slice(0, 128) : undefined,
+        largeImageKey: resolvedLargeImg,
         largeImageText: custom.largeImageText ? String(custom.largeImageText).slice(0, 128) : undefined,
-        smallImageKey: custom.smallImageKey || undefined,
+        smallImageKey: resolvedSmallImg,
         smallImageText: custom.smallImageText ? String(custom.smallImageText).slice(0, 128) : undefined,
+        partySize: Number(custom.partySize) || 0,
+        partyMax: Number(custom.partyMax) || 0,
         instance: false,
       };
 
-      if (custom.showTimer) {
+      const tMode = custom.timerMode || (custom.showTimer === false ? 'none' : 'elapsed');
+      if (tMode === 'elapsed') {
         activity.startTimestamp = customStartTime;
+      } else if (tMode === 'countdown') {
+        const endMs = parseCountdownTarget(custom.countdownTarget);
+        if (endMs) activity.endTimestamp = endMs;
       }
 
       const btns = sanitizeButtons(custom.buttons);
@@ -520,7 +655,7 @@ async function tick(force = false) {
         return;
       }
 
-      const sendKey = JSON.stringify({ ...activity, type: getActivityType() });
+      const sendKey = JSON.stringify({ ...activity, type: getActivityType(), sdt: getStatusDisplayType() });
       if (sendKey === lastSentKey && !force) {
         broadcastState();
         return;
@@ -535,21 +670,18 @@ async function tick(force = false) {
         lastSentKey = sendKey;
         lastUpdateAt = now;
         currentActivity = activity;
-        console.log('🎮 [Custom] Presencia actualizada:', activity.details || activity.state);
+        rpcStatus.lastOkAt = now;
+        rpcStatus.lastError = null;
         broadcastState(true);
       } catch (e) {
-        console.error('Error al enviar actividad personalizada:', e?.message || e);
+        rpcStatus.lastError = e?.message || 'Error al enviar actividad';
+        broadcastState();
       }
       return;
     }
 
     // MODO SPOTIFY
-    const state = await getSpotifyState();
-    const sampledAt = Date.now();
-    latestSpotifyState = { ...state, sampledAt };
-
-    if (!state.playing || !state.title) {
-      latestSpotifyState.currentLyric = null;
+    if (!spState.playing || !spState.title) {
       if (config.pauseWhenNotPlaying) {
         currentActivity = null;
         if (rpcReady && rpc && lastSentKey !== 'CLEARED') {
@@ -561,28 +693,22 @@ async function tick(force = false) {
       return;
     }
 
-    const assets = await fetchTrackAssets(state.artist || '', state.title || '', state.album || '');
-    const lyricLine = getCurrentLyric(assets.lyrics, state.positionSec || 0);
-
-    latestSpotifyState.coverUrl = assets.coverUrl;
-    latestSpotifyState.currentLyric = lyricLine;
-
-    const detailsText = lyricLine
-      ? `${config.lyricPrefix ?? '🎤 '}${lyricLine}`.slice(0, 128)
-      : `${config.trackPrefix ?? '🎵 '}${state.title}`.slice(0, 128);
-    const stateText = `${state.title} — ${state.artist}`.slice(0, 128);
+    const detailsText = spState.currentLyric
+      ? `${config.lyricPrefix ?? '🎤 '}${spState.currentLyric}`.slice(0, 128)
+      : `${config.trackPrefix ?? '🎵 '}${spState.title}`.slice(0, 128);
+    const stateText = `${spState.title} — ${spState.artist}`.slice(0, 128);
 
     const activity = {
       details: detailsText,
       state: stateText,
-      largeImageKey: assets.coverUrl,
-      largeImageText: (state.album || state.title || 'Spotify').slice(0, 128),
+      largeImageKey: spState.coverUrl || 'spotify',
+      largeImageText: (spState.album || spState.title || 'Spotify').slice(0, 128),
       instance: false,
     };
 
-    if (config.showProgressBar && state.durationSec > 0) {
-      const startMs = sampledAt - Math.round((state.positionSec || 0) * 1000);
-      const endMs = startMs + Math.round(state.durationSec * 1000);
+    if (config.showProgressBar && spState.durationSec > 0) {
+      const startMs = (spState.sampledAt || now) - Math.round((spState.positionSec || 0) * 1000);
+      const endMs = startMs + Math.round(spState.durationSec * 1000);
       activity.startTimestamp = startMs;
       activity.endTimestamp = endMs;
     }
@@ -596,7 +722,7 @@ async function tick(force = false) {
       return;
     }
 
-    const sendKey = `${getActivityType()}|${detailsText}|${stateText}|${config.showProgressBar}|${JSON.stringify(btns || [])}`;
+    const sendKey = `${getActivityType()}|${getStatusDisplayType()}|${detailsText}|${stateText}|${config.showProgressBar}|${JSON.stringify(btns || [])}`;
     if (sendKey === lastSentKey && !force) {
       broadcastState();
       return;
@@ -611,221 +737,262 @@ async function tick(force = false) {
       lastSentKey = sendKey;
       lastUpdateAt = now;
       currentActivity = activity;
-      console.log(`🎶 [Spotify] ${state.title} | ${lyricLine || '(sin letra sincronizada)'}`);
+      rpcStatus.lastOkAt = now;
+      rpcStatus.lastError = null;
       broadcastState(true);
     } catch (e) {
-      console.error('Error al enviar actividad de Spotify:', e?.message || e);
+      rpcStatus.lastError = e?.message || 'Error al enviar actividad';
+      broadcastState();
     }
   } finally {
     tickInFlight = false;
   }
 }
 
-// Servidor Web Local para el Panel de Control
 function startWebServer(listenPort = Number(config.port) || 3550) {
   return new Promise((resolvePort) => {
     const server = createServer(async (req, res) => {
-    const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+      const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
 
-    if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
-      try {
-        const html = readFileSync(publicHtmlPath, 'utf8');
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-        res.end(html);
-      } catch {
-        res.writeHead(500, { 'Content-Type': 'text/plain' });
-        res.end('Error al cargar la interfaz web.');
-      }
-      return;
-    }
-
-    if (req.method === 'GET' && url.pathname === '/icon.png') {
-      try {
-        const iconBuf = readFileSync(resolve(__dirname, 'public', 'icon.png'));
-        res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=3600' });
-        res.end(iconBuf);
-      } catch {
-        res.writeHead(404);
-        res.end();
-      }
-      return;
-    }
-
-    if (req.method === 'GET' && url.pathname === '/xanyclub-logo.webp') {
-      try {
-        const logoBuf = readFileSync(resolve(__dirname, 'public', 'xanyclub-logo.webp'));
-        res.writeHead(200, { 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=3600' });
-        res.end(logoBuf);
-      } catch {
-        res.writeHead(404);
-        res.end();
-      }
-      return;
-    }
-
-    if (req.method === 'GET' && url.pathname === '/api/events') {
-      res.writeHead(200, {
-        'Content-Type': 'text/event-stream; charset=utf-8',
-        'Cache-Control': 'no-cache, no-transform',
-        Connection: 'keep-alive',
-      });
-      res.write(`event: state\ndata: ${JSON.stringify(buildPublicState())}\n\n`);
-      sseClients.add(res);
-
-      const keepAlive = setInterval(() => {
+      if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
         try {
-          res.write(': ping\n\n');
+          const html = readFileSync(publicHtmlPath, 'utf8');
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+          res.end(html);
         } catch {
+          res.writeHead(500, { 'Content-Type': 'text/plain' });
+          res.end('Error al cargar la interfaz web.');
+        }
+        return;
+      }
+
+      if (req.method === 'GET' && url.pathname === '/icon.png') {
+        try {
+          const iconBuf = readFileSync(resolve(__dirname, 'public', 'icon.png'));
+          res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=3600' });
+          res.end(iconBuf);
+        } catch {
+          res.writeHead(404);
+          res.end();
+        }
+        return;
+      }
+
+      if (req.method === 'GET' && url.pathname === '/api/events') {
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache, no-transform',
+          Connection: 'keep-alive',
+        });
+        res.write(`event: state\ndata: ${JSON.stringify(buildPublicState())}\n\n`);
+        sseClients.add(res);
+
+        const keepAlive = setInterval(() => {
+          try {
+            res.write(': ping\n\n');
+          } catch {
+            clearInterval(keepAlive);
+            sseClients.delete(res);
+          }
+        }, 15000);
+
+        req.on('close', () => {
           clearInterval(keepAlive);
           sseClients.delete(res);
-        }
-      }, 15000);
+        });
+        return;
+      }
 
-      req.on('close', () => {
-        clearInterval(keepAlive);
-        sseClients.delete(res);
-      });
-      return;
-    }
+      if (req.method === 'GET' && url.pathname === '/api/state') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(buildPublicState()));
+        return;
+      }
 
-    if (req.method === 'GET' && url.pathname === '/api/state') {
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify(buildPublicState()));
-      return;
-    }
+      if (req.method === 'POST' && url.pathname === '/api/reset-timer') {
+        customStartTime = Date.now();
+        lastSentKey = '';
+        void tick(true);
+        broadcastState(true);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, customStartTime }));
+        return;
+      }
 
-    if (req.method === 'POST' && url.pathname === '/api/reset-timer') {
-      customStartTime = Date.now();
-      lastSentKey = '';
-      void tick(true);
-      broadcastState(true);
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ success: true, customStartTime }));
-      return;
-    }
+      if (req.method === 'POST' && url.pathname === '/api/upload-image') {
+        let body = '';
+        let tooLarge = false;
+        req.on('data', (chunk) => {
+          body += chunk;
+          if (body.length > 12 * 1024 * 1024) {
+            tooLarge = true;
+            req.destroy();
+          }
+        });
+        req.on('end', async () => {
+          if (tooLarge) {
+            res.writeHead(413, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'La imagen es demasiado pesada (máx. 8 MB)' }));
+            return;
+          }
+          try {
+            const { filename, dataUrl } = JSON.parse(body);
+            const match = String(dataUrl || '').match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+            if (!match) {
+              res.writeHead(400, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ error: 'Formato de imagen inválido' }));
+              return;
+            }
+            const mime = match[1];
+            const buffer = Buffer.from(match[2], 'base64');
+            const form = new FormData();
+            form.append('reqtype', 'fileupload');
+            form.append('fileToUpload', new Blob([buffer], { type: mime }), filename || 'image.png');
 
-    if (req.method === 'POST' && url.pathname === '/api/upload-image') {
-      let body = '';
-      let tooLarge = false;
-      req.on('data', (chunk) => {
-        body += chunk;
-        if (body.length > 12 * 1024 * 1024) {
-          tooLarge = true;
-          req.destroy();
-        }
-      });
-      req.on('end', async () => {
-        if (tooLarge) {
-          res.writeHead(413, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ error: 'La imagen es demasiado pesada (máx. 8 MB)' }));
-          return;
-        }
-        try {
-          const { filename, dataUrl } = JSON.parse(body);
-          const match = String(dataUrl || '').match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
-          if (!match) {
+            const upRes = await fetch('https://catbox.moe/user/api.php', { method: 'POST', body: form });
+            const text = (await upRes.text()).trim();
+            if (!upRes.ok || !/^https?:\/\//i.test(text)) {
+              res.writeHead(502, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ error: 'No se pudo subir la imagen al servidor público' }));
+              return;
+            }
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ success: true, url: text }));
+          } catch (e) {
             res.writeHead(400, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: 'Formato de imagen inválido' }));
-            return;
+            res.end(JSON.stringify({ error: e?.message || 'Error al procesar la imagen' }));
           }
-          const mime = match[1];
-          const buffer = Buffer.from(match[2], 'base64');
-          const form = new FormData();
-          form.append('reqtype', 'fileupload');
-          form.append('fileToUpload', new Blob([buffer], { type: mime }), filename || 'image.png');
+        });
+        return;
+      }
 
-          const upRes = await fetch('https://catbox.moe/user/api.php', { method: 'POST', body: form });
-          const text = (await upRes.text()).trim();
-          if (!upRes.ok || !/^https?:\/\//i.test(text)) {
-            res.writeHead(502, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: 'No se pudo subir la imagen al servidor público' }));
-            return;
+      if (req.method === 'POST' && url.pathname === '/api/toggle') {
+        let body = '';
+        req.on('data', (chunk) => (body += chunk));
+        req.on('end', () => {
+          try {
+            const data = JSON.parse(body);
+            config.enabled = Boolean(data.enabled);
+            saveConfigToFile({ enabled: config.enabled });
+            void tick(true);
+            broadcastState(true);
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ success: true, enabled: config.enabled }));
+          } catch {
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'JSON inválido' }));
           }
-          res.writeHead(200, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ success: true, url: text }));
-        } catch (e) {
-          res.writeHead(400, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ error: e?.message || 'Error al procesar la imagen' }));
-        }
-      });
-      return;
-    }
+        });
+        return;
+      }
 
-    if (req.method === 'POST' && url.pathname === '/api/toggle') {
-      let body = '';
-      req.on('data', (chunk) => (body += chunk));
-      req.on('end', () => {
-        try {
-          const data = JSON.parse(body);
-          config.enabled = Boolean(data.enabled);
-          saveConfigToFile({ enabled: config.enabled });
-          void tick(true);
-          broadcastState(true);
-          res.writeHead(200, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ success: true, enabled: config.enabled }));
-        } catch {
-          res.writeHead(400, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ error: 'JSON inválido' }));
-        }
-      });
-      return;
-    }
+      if (req.method === 'POST' && url.pathname.startsWith('/api/presets/')) {
+        let body = '';
+        req.on('data', (chunk) => (body += chunk));
+        req.on('end', () => {
+          try {
+            const data = JSON.parse(body || '{}');
+            const action = url.pathname.split('/').pop();
+            const list = Array.isArray(config.presets) ? [...config.presets] : [];
 
-    if (req.method === 'POST' && url.pathname === '/api/config') {
-      let body = '';
-      req.on('data', (chunk) => (body += chunk));
-      req.on('end', () => {
-        try {
-          const data = JSON.parse(body);
-          for (const keyName of ['largeImageKey', 'smallImageKey']) {
-            const imgVal = String(data?.custom?.[keyName] || '').trim();
-            if (imgVal) {
-              if (/cdn\.discordapp\.com\/attachments\//i.test(imgVal)) {
-                res.writeHead(400, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify({ error: 'Discord bloquea enlaces de cdn.discordapp.com/attachments. Usa el botón 📁 Subir o un Asset Key.' }));
-                return;
-              }
-              if (imgVal.length > 256) {
-                res.writeHead(400, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify({ error: 'El enlace de la imagen supera el límite de 256 caracteres de Discord. Usa el botón 📁 Subir.' }));
-                return;
+            if (action === 'save') {
+              const name = String(data.name || '').trim().slice(0, 32);
+              if (!name) throw new Error('Escribe un nombre para el perfil');
+              const preset = {
+                id: data.id || String(Date.now()),
+                name,
+                mode: config.mode,
+                activityType: config.activityType,
+                statusDisplayType: config.statusDisplayType,
+                mediaSource: config.mediaSource,
+                custom: { ...(config.custom || {}) },
+              };
+              const idx = list.findIndex((p) => p.id === preset.id || p.name.toLowerCase() === name.toLowerCase());
+              if (idx >= 0) list[idx] = preset;
+              else list.push(preset);
+              saveConfigToFile({ presets: list });
+            } else if (action === 'apply') {
+              const found = list.find((p) => p.id === data.id);
+              if (!found) throw new Error('Perfil no encontrado');
+              saveConfigToFile({
+                mode: found.mode || 'custom',
+                activityType: found.activityType ?? 0,
+                statusDisplayType: found.statusDisplayType ?? 0,
+                mediaSource: found.mediaSource || 'all',
+                custom: { ...(found.custom || {}) },
+              });
+              lastSentKey = '';
+              void tick(true);
+            } else if (action === 'delete') {
+              saveConfigToFile({ presets: list.filter((p) => p.id !== data.id) });
+            }
+
+            broadcastState(true);
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ success: true, config }));
+          } catch (e) {
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: e?.message || 'Error en perfiles' }));
+          }
+        });
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/config') {
+        let body = '';
+        req.on('data', (chunk) => (body += chunk));
+        req.on('end', () => {
+          try {
+            const data = JSON.parse(body);
+            for (const keyName of ['largeImageKey', 'smallImageKey']) {
+              const imgVal = String(data?.custom?.[keyName] || '').trim();
+              if (imgVal && !/\{portada\}/i.test(imgVal)) {
+                if (/cdn\.discordapp\.com\/attachments\//i.test(imgVal)) {
+                  res.writeHead(400, { 'Content-Type': 'application/json' });
+                  res.end(JSON.stringify({ error: 'Discord bloquea enlaces de cdn.discordapp.com/attachments. Usa 📁 Subir o un Asset Key.' }));
+                  return;
+                }
+                if (imgVal.length > 256) {
+                  res.writeHead(400, { 'Content-Type': 'application/json' });
+                  res.end(JSON.stringify({ error: 'El enlace de la imagen supera 256 caracteres. Usa 📁 Subir.' }));
+                  return;
+                }
               }
             }
+            const oldClientId = config.discordClientId;
+            saveConfigToFile(data);
+
+            if (typeof data.openAtLogin === 'boolean') {
+              globalThis.__xanyControls?.setOpenAtLogin?.(data.openAtLogin);
+            }
+
+            if (data.discordClientId && data.discordClientId !== oldClientId) {
+              console.log('🔄 Discord Client ID actualizado. Reconectando RPC...');
+              void connectRpc();
+            } else {
+              lastSentKey = '';
+              void tick(true);
+            }
+
+            broadcastState(true);
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ success: true, config }));
+          } catch (e) {
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: e?.message || 'Error al guardar configuración' }));
           }
-          const oldClientId = config.discordClientId;
-          saveConfigToFile(data);
+        });
+        return;
+      }
 
-          if (data.discordClientId && data.discordClientId !== oldClientId) {
-            console.log('🔄 Discord Client ID actualizado. Reconectando RPC...');
-            void connectRpc();
-          } else {
-            lastSentKey = '';
-            void tick(true);
-          }
-
-          broadcastState(true);
-          res.writeHead(200, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ success: true, config }));
-        } catch (e) {
-          res.writeHead(400, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ error: e?.message || 'Error al guardar configuración' }));
-        }
-      });
-      return;
-    }
-
-    res.writeHead(404, { 'Content-Type': 'text/plain' });
-    res.end('Not Found');
-  });
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      res.end('Not Found');
+    });
 
     server.listen(listenPort, () => {
       globalThis.__xanyPort = listenPort;
       const webUrl = `http://localhost:${listenPort}`;
-      console.log(`\n======================================================`);
       console.log(`🌟 XanyPresence corriendo en: ${webUrl}`);
-      console.log(`🌐 Abriendo editor visual en tu navegador...`);
-      console.log(`======================================================\n`);
-
       if (process.env.XANY_ELECTRON !== '1') {
         execFile('cmd.exe', ['/c', 'start', webUrl], () => {});
       }
@@ -847,6 +1014,21 @@ function startWebServer(listenPort = Number(config.port) || 3550) {
 
 globalThis.__xanyControls = {
   isEnabled: () => config.enabled !== false,
+  getPresets: () => config.presets || [],
+  applyPreset: (id) => {
+    const found = (config.presets || []).find((p) => p.id === id);
+    if (!found) return;
+    saveConfigToFile({
+      mode: found.mode || 'custom',
+      activityType: found.activityType ?? 0,
+      statusDisplayType: found.statusDisplayType ?? 0,
+      mediaSource: found.mediaSource || 'all',
+      custom: { ...(found.custom || {}) },
+    });
+    lastSentKey = '';
+    void tick(true);
+    broadcastState(true);
+  },
   toggleEnabled: () => {
     config.enabled = config.enabled === false;
     saveConfigToFile({ enabled: config.enabled });
@@ -858,7 +1040,8 @@ globalThis.__xanyControls = {
 };
 
 // Iniciar procesos
+startSmtcDaemon();
 globalThis.__xanyReady = startWebServer();
 void connectRpc();
 void refreshAppMetadata(config.discordClientId);
-setInterval(() => void tick(), 800);
+setInterval(() => void tick(), 650);

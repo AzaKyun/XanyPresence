@@ -15,6 +15,7 @@
     "productName": "XanyPresence",
     "files": [
       "electron-main.cjs",
+      "preload.cjs",
       "index.js",
       "smtc.ps1",
       "public/**/*"

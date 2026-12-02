@@ -27,6 +27,10 @@
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0c0d10; }
+    ::-webkit-scrollbar-thumb { background: #2b2d36; border-radius: 99px; border: 2px solid #0c0d10; }
+    ::-webkit-scrollbar-thumb:hover { background: #434654; }
     body {
       font-family: 'gg sans', 'Noto Sans', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
       background: var(--bg-darker);
@@ -39,13 +43,120 @@
     header {
       background: #000000;
       border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-      padding: 12px 28px;
+      padding: 10px 18px 10px 24px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       position: sticky;
       top: 0;
       z-index: 30;
+      -webkit-app-region: drag;
+    }
+    .brand, .header-actions { -webkit-app-region: no-drag; }
+
+    .win-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-left: 8px;
+      padding-left: 10px;
+      border-left: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .win-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: #a1a5ae;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.12s;
+    }
+    .win-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+    .win-btn.close:hover { background: #da373c; color: #fff; }
+
+    .diag-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .diag-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: var(--bg-dark);
+      border: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+    .diag-pill strong { color: var(--text); font-weight: 600; }
+
+    .chips-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 6px;
+    }
+    .var-chip {
+      background: rgba(88, 101, 242, 0.14);
+      border: 1px solid rgba(88, 101, 242, 0.3);
+      color: #c9cdfb;
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 11px;
+      font-family: 'JetBrains Mono', monospace;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .var-chip:hover { background: rgba(88, 101, 242, 0.3); color: #fff; }
+
+    .presets-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 14px;
+      padding: 10px 12px;
+      background: var(--bg-dark);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .preset-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 7px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .preset-chip:hover { border-color: var(--accent); }
+    .preset-del {
+      color: var(--text-muted);
+      font-size: 11px;
+      margin-left: 2px;
+      cursor: pointer;
+    }
+    .preset-del:hover { color: var(--danger); }
+
+    .karaoke-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      padding: 3px 10px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .discord-nav-btn {
@@ -1101,12 +1212,34 @@
         <span id="discordText">Conectando...</span>
       </div>
       <button class="btn btn-success" id="saveBtn" onclick="saveConfig()">💾 Guardar y Aplicar</button>
+      <div class="win-controls" id="winControls" style="display: none;">
+        <button type="button" class="win-btn" onclick="window.xanyWindow?.minimize()" title="Minimizar">—</button>
+        <button type="button" class="win-btn" onclick="window.xanyWindow?.maximize()" title="Maximizar">□</button>
+        <button type="button" class="win-btn close" onclick="window.xanyWindow?.close()" title="Ocultar a la bandeja">✕</button>
+      </div>
     </div>
   </header>
 
   <main>
     <!-- Left Column: Editor -->
     <div class="editor-column">
+      <div class="diag-bar">
+        <div class="diag-pill" id="diagDiscord">Discord: <strong>Conectando...</strong></div>
+        <div class="diag-pill" id="diagSource">Audio: <strong>—</strong></div>
+        <div class="diag-pill" id="diagRpc">Último RPC: <strong>—</strong></div>
+      </div>
+      <div class="info-callout" style="margin-bottom: 14px;">
+        💡 <strong>¿No se ve en tu perfil?</strong> Revisa en Discord → <strong>Ajustes (⚙️) → Privacidad de actividad</strong> que esté activado <em>"Compartir tu actividad detectada con otros"</em>.
+      </div>
+
+      <div class="presets-bar" id="presetsBar">
+        <span style="font-size: 11.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Perfiles:</span>
+        <div id="presetsList" style="display: flex; flex-wrap: wrap; gap: 6px; flex: 1;"></div>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="saveCurrentAsPreset()">+ Guardar perfil</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="exportPresetJson()" title="Copiar configuración">📤 Exportar</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="importPresetJson()" title="Pegar configuración">📥 Importar</button>
+      </div>
+
       <div class="switch-row">
         <div class="switch-info">
           <h3>Activar Rich Presence</h3>
@@ -1134,16 +1267,24 @@
               </select>
             </div>
             <div class="form-group" style="margin-bottom: 0;">
-              <label>Fuente de música / audio</label>
-              <select class="form-control" id="mediaSource" onchange="onEditorInput()">
-                <option value="all">🌐 Toda la PC (Automático)</option>
-                <option value="spotify">🎵 Solo Spotify</option>
-                <option value="youtube">▶️ Solo YouTube</option>
-                <option value="soundcloud">☁️ Solo SoundCloud</option>
-                <option value="applemusic">🍎 Solo Apple Music</option>
-                <option value="browser">💻 Solo Navegador</option>
+              <label>Texto en lista de miembros</label>
+              <select class="form-control" id="statusDisplayType" onchange="onEditorInput()">
+                <option value="0">Nombre de la App</option>
+                <option value="2">Línea 1 (Detalles)</option>
+                <option value="1">Línea 2 (Estado)</option>
               </select>
             </div>
+          </div>
+          <div class="form-group" style="margin-bottom: 14px;">
+            <label>Fuente de música / audio</label>
+            <select class="form-control" id="mediaSource" onchange="onEditorInput()">
+              <option value="all">🌐 Toda la PC (Automático)</option>
+              <option value="spotify">🎵 Solo Spotify</option>
+              <option value="youtube">▶️ Solo YouTube</option>
+              <option value="soundcloud">☁️ Solo SoundCloud</option>
+              <option value="applemusic">🍎 Solo Apple Music</option>
+              <option value="browser">💻 Solo Navegador</option>
+            </select>
           </div>
           <div class="tabs-bar">
             <button class="tab-btn active" id="tabSpotify" onclick="switchMode('spotify', true)">
@@ -1216,12 +1357,26 @@
             <div class="form-group">
               <label>Línea 1 (Detalles)</label>
               <input type="text" class="form-control" id="customDetails" maxlength="128" placeholder="ej: Programando en XanyBoard" oninput="onEditorInput()">
+              <div class="chips-row">
+                <button type="button" class="var-chip" onclick="insertVar('customDetails', '{cancion}')">+ {cancion}</button>
+                <button type="button" class="var-chip" onclick="insertVar('customDetails', '{letra}')">+ {letra}</button>
+                <button type="button" class="var-chip" onclick="insertVar('customDetails', '{artista}')">+ {artista}</button>
+                <button type="button" class="var-chip" onclick="insertVar('customDetails', '{hora}')">+ {hora}</button>
+                <button type="button" class="var-chip" onclick="insertVar('customDetails', '{ventana}')">+ {ventana}</button>
+              </div>
             </div>
 
             <div class="form-group">
               <label>Línea 2 (Estado)</label>
               <input type="text" class="form-control" id="customState" maxlength="128" placeholder="ej: Comunidad Gaming & Tienda" oninput="onEditorInput()">
-              <small>Variables de Spotify en vivo: <code>{letra}</code>, <code>{cancion}</code>, <code>{artista}</code>, <code>{album}</code></small>
+              <div class="chips-row">
+                <button type="button" class="var-chip" onclick="insertVar('customState', '{letra}')">+ {letra}</button>
+                <button type="button" class="var-chip" onclick="insertVar('customState', '{cancion}')">+ {cancion}</button>
+                <button type="button" class="var-chip" onclick="insertVar('customState', '{artista}')">+ {artista}</button>
+                <button type="button" class="var-chip" onclick="insertVar('customState', '{album}')">+ {album}</button>
+                <button type="button" class="var-chip" onclick="insertVar('customState', '{hora}')">+ {hora}</button>
+                <button type="button" class="var-chip" onclick="insertVar('customState', '{ventana}')">+ {ventana}</button>
+              </div>
             </div>
 
             <div class="form-group">
@@ -1232,10 +1387,13 @@
 
             <div class="grid-2">
               <div class="form-group">
-                <label>Imagen Grande (URL o Asset Key)</label>
+                <label>Imagen Grande (URL, Asset o {portada})</label>
                 <div style="display: flex; gap: 6px;">
-                  <input type="text" class="form-control" id="customLargeImg" placeholder="https://... o nombre_asset" oninput="onEditorInput()">
+                  <input type="text" class="form-control" id="customLargeImg" placeholder="https://... o {portada}" oninput="onEditorInput()">
                   <button type="button" class="btn btn-secondary btn-sm" onclick="triggerImageUpload('customLargeImg', this)" title="Subir imagen desde tu PC">📁 Subir</button>
+                </div>
+                <div class="chips-row">
+                  <button type="button" class="var-chip" onclick="document.getElementById('customLargeImg').value='{portada}';onEditorInput()">Usar {portada} del álbum</button>
                 </div>
               </div>
               <div class="form-group">
@@ -1259,17 +1417,42 @@
             </div>
             <input type="file" id="rpcImageFileInput" accept="image/*" style="display: none;" onchange="handleImageFileSelected(event)">
 
-            <div class="switch-row">
-              <div class="switch-info">
-                <h3>Temporizador Transcurrido</h3>
-                <p>Muestra el reloj verde contando en vivo desde que inició.</p>
+            <div class="grid-2">
+              <div class="form-group">
+                <label>Modo de reloj</label>
+                <div style="display: flex; gap: 6px;">
+                  <select class="form-control" id="customTimerMode" onchange="onEditorInput()">
+                    <option value="elapsed">⏱️ Transcurrido (0:00 →)</option>
+                    <option value="countdown">⏳ Cuenta regresiva</option>
+                    <option value="none">🚫 Oculto</option>
+                  </select>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="resetCustomTimer()" title="Reiniciar reloj a 0:00">↺</button>
+                </div>
               </div>
-              <div style="display: flex; align-items: center; gap: 10px;">
-                <button type="button" class="btn btn-secondary btn-sm" onclick="resetCustomTimer()" title="Reiniciar reloj a 0:00">↺ 0:00</button>
-                <label class="toggle">
-                  <input type="checkbox" id="customShowTimer" onchange="onEditorInput()">
-                  <span class="slider"></span>
-                </label>
+              <div class="form-group">
+                <label>Hora objetivo (si es regresiva)</label>
+                <input type="text" class="form-control" id="customCountdownTarget" placeholder="Ej: 22:30" oninput="onEditorInput()">
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label>Grupo / Party (Opcional)</label>
+                <div style="display: flex; gap: 6px;">
+                  <input type="number" class="form-control" id="customPartySize" min="0" max="99" placeholder="Actual (ej: 1)" oninput="onEditorInput()">
+                  <input type="number" class="form-control" id="customPartyMax" min="0" max="99" placeholder="Máx (ej: 5)" oninput="onEditorInput()">
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Auto-AFK al ausentarse</label>
+                <div style="display: flex; gap: 6px; align-items: center;">
+                  <label class="toggle">
+                    <input type="checkbox" id="afkEnabled" onchange="onEditorInput()">
+                    <span class="slider"></span>
+                  </label>
+                  <input type="number" class="form-control" id="afkMinutes" min="1" max="120" value="10" style="width: 72px;" oninput="onEditorInput()">
+                  <span style="font-size: 12px; color: var(--text-muted);">min</span>
+                </div>
               </div>
             </div>
 
@@ -1306,6 +1489,17 @@
               <label>Intervalo mínimo de actualización (ms)</label>
               <input type="number" class="form-control" id="minUpdateIntervalMs" min="1500" max="10000" step="500" value="2500" oninput="onEditorInput()">
               <small>Recomendado: 2500 ms para evitar límites de Discord.</small>
+            </div>
+
+            <div class="switch-row">
+              <div class="switch-info">
+                <h3>Iniciar con Windows</h3>
+                <p>Abre XanyPresence automáticamente al encender tu PC.</p>
+              </div>
+              <label class="toggle">
+                <input type="checkbox" id="openAtLogin" onchange="onEditorInput()">
+                <span class="slider"></span>
+              </label>
             </div>
 
             <div class="section-divider"></div>
@@ -1497,15 +1691,17 @@
 
             </div>
 
-            <!-- Live Spotify Monitor -->
+            <!-- Live Spotify Monitor (Karaoke) -->
             <div class="spotify-live-panel" id="lyricsStreamBox">
               <div class="spotify-live-header">
-                <h3>🎤 Letra en vivo de Spotify</h3>
+                <h3>🎤 Letra en vivo (Karaoke)</h3>
                 <span class="spotify-live-time" id="spotifyClockLabel">0:00 / 0:00</span>
               </div>
+              <div class="karaoke-sub" id="prevLyricText"></div>
               <div class="live-lyric-line" id="liveLyricText">
-                Esperando reproducción en Spotify...
+                Esperando reproducción...
               </div>
+              <div class="karaoke-sub" id="nextLyricText"></div>
               <div class="mini-track-bar">
                 <div class="mini-track-fill" id="miniTrackFill"></div>
               </div>
@@ -1548,6 +1744,9 @@
         <label>Tu ID de cliente (Client ID)</label>
         <input type="text" class="form-control" id="onboardingClientId" placeholder="Ej: 1234567890123456789" onkeydown="if (event.key === 'Enter') submitOnboarding()">
       </div>
+      <div class="info-callout" style="margin-bottom: 14px;">
+        ⚠️ <strong>Importante en Discord:</strong> ve a <strong>Ajustes (⚙️) → Privacidad de actividad</strong> y activa <em>"Compartir tu actividad detectada con otros"</em>. Si está desactivado, Discord mostrará un recuadro vacío en tu perfil.
+      </div>
       <div style="display: flex; gap: 10px;">
         <button type="button" class="btn btn-secondary" id="onboardingCancelBtn" style="display: none; padding: 11px 16px;" onclick="closeOnboardingGuide()">Cerrar</button>
         <button type="button" class="btn btn-primary" style="flex: 1; padding: 11px;" onclick="submitOnboarding()">🚀 Conectar y Empezar</button>
@@ -1567,6 +1766,102 @@
     let isDirty = false;
 
     const DEFAULT_AVATAR = 'https://cdn.discordapp.com/embed/avatars/0.png';
+
+    if (window.xanyWindow) {
+      document.getElementById('winControls').style.display = 'inline-flex';
+    }
+
+    function insertVar(inputId, varText) {
+      const el = document.getElementById(inputId);
+      if (!el) return;
+      const start = el.selectionStart ?? el.value.length;
+      const end = el.selectionEnd ?? start;
+      el.value = el.value.slice(0, start) + varText + el.value.slice(end);
+      el.focus();
+      const caret = start + varText.length;
+      el.setSelectionRange(caret, caret);
+      onEditorInput();
+    }
+
+    function renderPresets(presets) {
+      const listEl = document.getElementById('presetsList');
+      if (!listEl) return;
+      listEl.innerHTML = '';
+      (presets || []).forEach((p) => {
+        const chip = document.createElement('div');
+        chip.className = 'preset-chip';
+        chip.innerHTML = `<span onclick="applyPreset('${p.id}')">${p.name.replace(/</g, '&lt;')}</span><span class="preset-del" title="Eliminar perfil" onclick="deletePreset('${p.id}')">✕</span>`;
+        listEl.appendChild(chip);
+      });
+    }
+
+    async function saveCurrentAsPreset() {
+      const name = prompt('Nombre para este perfil (ej: Música, Gaming, AFK):');
+      if (!name || !name.trim()) return;
+      await saveConfig();
+      const res = await fetch('/api/presets/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name.trim() }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        renderPresets(data.config.presets);
+        showToast(`Perfil "${name.trim()}" guardado`);
+      }
+    }
+
+    async function applyPreset(id) {
+      const res = await fetch('/api/presets/apply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        applyConfigToInputs(data.config);
+        showToast('Perfil aplicado');
+      }
+    }
+
+    async function deletePreset(id) {
+      const res = await fetch('/api/presets/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        renderPresets(data.config.presets);
+      }
+    }
+
+    async function exportPresetJson() {
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(savedConfig.custom || {}, null, 2));
+        showToast('Plantilla copiada al portapapeles');
+      } catch {
+        showToast('No se pudo copiar', 'error');
+      }
+    }
+
+    function importPresetJson() {
+      const raw = prompt('Pega aquí el JSON de la plantilla:');
+      if (!raw) return;
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed.details !== undefined) document.getElementById('customDetails').value = parsed.details;
+        if (parsed.state !== undefined) document.getElementById('customState').value = parsed.state;
+        if (parsed.largeImageKey !== undefined) document.getElementById('customLargeImg').value = parsed.largeImageKey;
+        if (parsed.largeImageText !== undefined) document.getElementById('customLargeText').value = parsed.largeImageText;
+        if (parsed.smallImageKey !== undefined) document.getElementById('customSmallImg').value = parsed.smallImageKey;
+        if (parsed.smallImageText !== undefined) document.getElementById('customSmallText').value = parsed.smallImageText;
+        onEditorInput();
+        showToast('Plantilla importada (pulsa Guardar y Aplicar)');
+      } catch {
+        showToast('JSON inválido', 'error');
+      }
+    }
 
     function setViewMode(v) {
       currentView = v;
@@ -1659,6 +1954,21 @@
 
       discordMeta = data.discord || discordMeta;
       liveSpotifyState = data.spotify || { playing: false };
+      const rpcStatus = data.rpcStatus || {};
+
+      // Diagnostics bar
+      document.getElementById('diagDiscord').innerHTML = discordMeta.connected
+        ? 'Discord: <strong style="color:#45a366;">Conectado</strong>'
+        : 'Discord: <strong style="color:#f0b232;">No detectado (abre Discord PC)</strong>';
+      const srcName = liveSpotifyState.playing
+        ? (liveSpotifyState.source || 'Audio activo').split('!').pop()
+        : (liveSpotifyState.activeWindow ? `Ventana: ${liveSpotifyState.activeWindow}` : 'En espera');
+      document.getElementById('diagSource').innerHTML = `Audio: <strong>${String(srcName).replace(/</g, '&lt;')}</strong>`;
+      document.getElementById('diagRpc').innerHTML = rpcStatus.lastError
+        ? `Último RPC: <strong style="color:#f23f43;">${String(rpcStatus.lastError).replace(/</g, '&lt;')}</strong>`
+        : (rpcStatus.isAfk
+          ? 'Último RPC: <strong style="color:#f0b232;">Modo AFK</strong>'
+          : (rpcStatus.lastOkAt ? 'Último RPC: <strong style="color:#45a366;">OK</strong>' : 'Último RPC: <strong>—</strong>'));
 
       // Header connection status
       const discordDot = document.getElementById('discordDot');
@@ -1697,9 +2007,14 @@
 
     function applyConfigToInputs(cfg) {
       savedConfig = cfg;
+      renderPresets(cfg.presets || []);
       document.getElementById('enabledToggle').checked = cfg.enabled !== false;
       document.getElementById('activityType').value = String(cfg.activityType ?? 0);
+      document.getElementById('statusDisplayType').value = String(cfg.statusDisplayType ?? 0);
       document.getElementById('mediaSource').value = cfg.mediaSource || 'all';
+      document.getElementById('openAtLogin').checked = Boolean(cfg.openAtLogin);
+      document.getElementById('afkEnabled').checked = Boolean(cfg.afk?.enabled);
+      document.getElementById('afkMinutes').value = cfg.afk?.minutes || 10;
       document.getElementById('discordClientId').value = cfg.discordClientId || '';
       document.getElementById('minUpdateIntervalMs').value = cfg.minUpdateIntervalMs || 2500;
 
@@ -1722,7 +2037,10 @@
       document.getElementById('customLargeText').value = custom.largeImageText || '';
       document.getElementById('customSmallImg').value = custom.smallImageKey || '';
       document.getElementById('customSmallText').value = custom.smallImageText || '';
-      document.getElementById('customShowTimer').checked = custom.showTimer !== false;
+      document.getElementById('customTimerMode').value = custom.timerMode || (custom.showTimer === false ? 'none' : 'elapsed');
+      document.getElementById('customCountdownTarget').value = custom.countdownTarget || '';
+      document.getElementById('customPartySize').value = custom.partySize || '';
+      document.getElementById('customPartyMax').value = custom.partyMax || '';
 
       const cBtns = custom.buttons || [];
       document.getElementById('customBtn1Label').value = cBtns[0]?.label || '';
@@ -1899,7 +2217,9 @@
         const miniFill = document.getElementById('miniTrackFill');
 
         if (liveSpotifyState.playing && liveSpotifyState.title) {
+          document.getElementById('prevLyricText').textContent = liveSpotifyState.prevLyric || '';
           lyricMonitor.textContent = liveSpotifyState.currentLyric || `${liveSpotifyState.title} — ${liveSpotifyState.artist || ''}`;
+          document.getElementById('nextLyricText').textContent = liveSpotifyState.nextLyric ? `Siguiente: ${liveSpotifyState.nextLyric}` : '';
           clockLabel.textContent = `${fmtTime(pos)} / ${fmtTime(dur)}`;
           miniFill.style.width = dur > 0 ? `${Math.min(100, (pos / dur) * 100)}%` : '0%';
 
@@ -1937,34 +2257,58 @@
       } else {
         // Custom mode
         const noLyricText = document.getElementById('noLyricFallback').value.trim();
+        const nowDate = new Date();
+        const hora = nowDate.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+        const fecha = nowDate.toLocaleDateString('es-ES');
+        const activeWin = liveSpotifyState.activeWindow || 'Escritorio';
         const resolveCustomVars = (str) => {
           if (!str) return '';
-          if (!/\{(letra|cancion|artista|album)\}/i.test(str)) return str;
+          let out = str
+            .replace(/\{hora\}/gi, hora)
+            .replace(/\{fecha\}/gi, fecha)
+            .replace(/\{ventana\}/gi, activeWin);
           if (liveSpotifyState.playing && liveSpotifyState.title) {
-            return str
+            return out
               .replace(/\{letra\}/gi, liveSpotifyState.currentLyric || noLyricText || liveSpotifyState.title || '')
               .replace(/\{cancion\}/gi, liveSpotifyState.title || '')
               .replace(/\{artista\}/gi, liveSpotifyState.artist || '')
-              .replace(/\{album\}/gi, liveSpotifyState.album || '');
+              .replace(/\{album\}/gi, liveSpotifyState.album || '')
+              .replace(/\{portada\}/gi, liveSpotifyState.coverUrl && liveSpotifyState.coverUrl !== 'spotify' ? liveSpotifyState.coverUrl : '');
           }
-          return str
+          return out
             .replace(/\{letra\}/gi, 'Spotify en pausa')
             .replace(/\{cancion\}/gi, 'Sin reproducción')
             .replace(/\{artista\}/gi, '')
-            .replace(/\{album\}/gi, '');
+            .replace(/\{album\}/gi, '')
+            .replace(/\{portada\}/gi, '');
         };
 
         cardData.details = resolveCustomVars(document.getElementById('customDetails').value);
         cardData.state = resolveCustomVars(document.getElementById('customState').value);
-        cardData.largeUrl = resolveAssetUrl(document.getElementById('customLargeImg').value) || appIcon;
+        const pSize = Number(document.getElementById('customPartySize').value) || 0;
+        const pMax = Number(document.getElementById('customPartyMax').value) || 0;
+        if (pSize > 0 && pMax >= pSize && cardData.state) {
+          cardData.state = `${cardData.state} (${pSize} de ${pMax})`;
+        }
+        cardData.largeUrl = resolveAssetUrl(resolveCustomVars(document.getElementById('customLargeImg').value)) || appIcon;
         cardData.largeText = document.getElementById('customLargeText').value.trim();
-        cardData.smallUrl = resolveAssetUrl(document.getElementById('customSmallImg').value);
+        cardData.smallUrl = resolveAssetUrl(resolveCustomVars(document.getElementById('customSmallImg').value));
         cardData.smallText = document.getElementById('customSmallText').value.trim();
 
-        if (document.getElementById('customShowTimer').checked) {
+        const tMode = document.getElementById('customTimerMode').value;
+        if (tMode === 'elapsed') {
           const nowServer = Date.now() + serverClockOffsetMs;
           const elapsedSec = Math.max(0, (nowServer - customStartTime) / 1000);
           cardData.timerText = fmtTime(elapsedSec);
+        } else if (tMode === 'countdown') {
+          const targetStr = document.getElementById('customCountdownTarget').value.trim();
+          if (/^\d{1,2}:\d{2}$/.test(targetStr)) {
+            const [hh, mm] = targetStr.split(':').map(Number);
+            const d = new Date();
+            d.setHours(hh, mm, 0, 0);
+            if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
+            cardData.timerText = fmtTime(Math.max(0, (d.getTime() - Date.now()) / 1000));
+          }
         }
 
         cardData.buttons = [
@@ -2088,7 +2432,13 @@
         enabled: document.getElementById('enabledToggle').checked,
         mode: currentMode === 'settings' ? (savedConfig.mode || 'custom') : currentMode,
         activityType: Number(document.getElementById('activityType').value) || 0,
+        statusDisplayType: Number(document.getElementById('statusDisplayType').value) || 0,
         mediaSource: document.getElementById('mediaSource').value || 'all',
+        openAtLogin: document.getElementById('openAtLogin').checked,
+        afk: {
+          enabled: document.getElementById('afkEnabled').checked,
+          minutes: Number(document.getElementById('afkMinutes').value) || 10,
+        },
         discordClientId: document.getElementById('discordClientId').value.trim(),
         minUpdateIntervalMs: Number(document.getElementById('minUpdateIntervalMs').value) || 2500,
         lyricPrefix: document.getElementById('lyricPrefix').value,
@@ -2110,7 +2460,11 @@
           largeImageText: document.getElementById('customLargeText').value.trim(),
           smallImageKey: document.getElementById('customSmallImg').value.trim(),
           smallImageText: document.getElementById('customSmallText').value.trim(),
-          showTimer: document.getElementById('customShowTimer').checked,
+          timerMode: document.getElementById('customTimerMode').value,
+          countdownTarget: document.getElementById('customCountdownTarget').value.trim(),
+          partySize: Number(document.getElementById('customPartySize').value) || 0,
+          partyMax: Number(document.getElementById('customPartyMax').value) || 0,
+          showTimer: document.getElementById('customTimerMode').value !== 'none',
           buttons: [],
         },
       };
