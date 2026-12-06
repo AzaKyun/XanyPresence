@@ -148,7 +148,12 @@ if (gotLock) {
     if (globalThis.__xanyControls) {
       globalThis.__xanyControls.setOpenAtLogin = (openAtLogin) => {
         try {
-          app.setLoginItemSettings({ openAtLogin: Boolean(openAtLogin) });
+          if (app.isPackaged) {
+            app.setLoginItemSettings({
+              openAtLogin: Boolean(openAtLogin),
+              path: process.execPath,
+            });
+          }
         } catch {}
       };
     }
