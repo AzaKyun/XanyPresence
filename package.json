@@ -8,11 +8,19 @@
   "scripts": {
     "start": "node index.js",
     "electron": "electron .",
-    "build:exe": "electron-builder --win portable"
+    "build:exe": "electron-builder --win nsis",
+    "build:portable": "electron-builder --win portable"
   },
   "build": {
     "appId": "com.xanyboard.xanypresence",
     "productName": "XanyPresence",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "AzaKyun",
+        "repo": "XanyPresence"
+      }
+    ],
     "files": [
       "electron-main.cjs",
       "preload.cjs",
@@ -21,12 +29,20 @@
       "public/**/*"
     ],
     "win": {
-      "target": "portable",
+      "target": "nsis",
       "icon": "public/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
     }
   },
   "dependencies": {
-    "discord-rpc": "^4.0.1"
+    "discord-rpc": "^4.0.1",
+    "electron-updater": "^6.8.11"
   },
   "devDependencies": {
     "electron": "^35.1.5",

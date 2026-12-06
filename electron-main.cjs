@@ -1,4 +1,5 @@
 const { app, BrowserWindow, Tray, Menu, shell, nativeImage, ipcMain, powerMonitor } = require('electron');
+const { autoUpdater } = require('electron-updater');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
@@ -152,9 +153,91 @@ if (gotLock) {
       };
     }
     activePort = (await globalThis.__xanyReady) || 3550;
+    setupAutoUpdater();
     createTray();
     createWindow(activePort);
   });
+}
+
+function setupAutoUpdater() {
+  const state = {
+    supported: app.isPackaged,
+    currentVersion: app.getVersion(),
+    status: app.isPackaged ? 'idle' : 'dev',
+    version: null,
+    percent: 0,
+    error: null,
+  };
+
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = true;
+
+  autoUpdater.on('checking-for-update', () => {
+    state.status = 'checking';
+    state.error = null;
+  });
+  autoUpdater.on('update-available', (info) => {
+    state.status = 'available';
+    state.version = info?.version || null;
+    state.error = null;
+  });
+  autoUpdater.on('update-not-available', () => {
+    state.status = 'up-to-date';
+    state.version = null;
+    state.error = null;
+  });
+  autoUpdater.on('download-progress', (prog) => {
+    state.status = 'downloading';
+    state.percent = Math.round(Number(prog?.percent) || 0);
+  });
+  autoUpdater.on('update-downloaded', (info) => {
+    state.status = 'downloaded';
+    state.version = info?.version || state.version;
+    state.percent = 100;
+    state.error = null;
+  });
+  autoUpdater.on('error', (err) => {
+    state.status = 'error';
+    state.error = err?.message || 'Error al buscar actualizaciones';
+  });
+
+  globalThis.__xanyUpdater = {
+    getState: () => ({ ...state }),
+    check: async () => {
+      if (!app.isPackaged) return { ...state, status: 'dev' };
+      try {
+        await autoUpdater.checkForUpdates();
+      } catch (err) {
+        state.status = 'error';
+        state.error = err?.message || 'Error al buscar actualizaciones';
+      }
+      return { ...state };
+    },
+    download: async () => {
+      if (!app.isPackaged) return { ...state, status: 'dev' };
+      try {
+        state.status = 'downloading';
+        state.percent = 0;
+        await autoUpdater.downloadUpdate();
+      } catch (err) {
+        state.status = 'error';
+        state.error = err?.message || 'Error al descargar actualización';
+      }
+      return { ...state };
+    },
+    install: () => {
+      if (!app.isPackaged) return false;
+      isQuitting = true;
+      autoUpdater.quitAndInstall(false, true);
+      return true;
+    },
+  };
+
+  if (app.isPackaged) {
+    setTimeout(() => {
+      autoUpdater.checkForUpdates().catch(() => {});
+    }, 4000);
+  }
 }
 
 app.on('before-quit', () => {

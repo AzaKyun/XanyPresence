@@ -1002,6 +1002,37 @@ function startWebServer(listenPort = Number(config.port) || 3550) {
         return;
       }
 
+      if (req.method === 'GET' && url.pathname === '/api/updater/status') {
+        const updater = globalThis.__xanyUpdater;
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(updater ? updater.getState() : { supported: false, status: 'unavailable' }));
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/updater/check') {
+        const updater = globalThis.__xanyUpdater;
+        const result = updater ? await updater.check() : { supported: false, status: 'unavailable' };
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(result));
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/updater/download') {
+        const updater = globalThis.__xanyUpdater;
+        const result = updater ? await updater.download() : { supported: false, status: 'unavailable' };
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(result));
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/updater/install') {
+        const updater = globalThis.__xanyUpdater;
+        const ok = updater ? updater.install() : false;
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok }));
+        return;
+      }
+
       if (req.method === 'POST' && url.pathname === '/api/toggle') {
         let body = '';
         req.on('data', (chunk) => (body += chunk));
