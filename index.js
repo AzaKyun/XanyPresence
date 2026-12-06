@@ -387,10 +387,34 @@ async function refreshAppMetadata(clientId) {
   broadcastState(true);
 }
 
+let rpcReconnectTimer = null;
+let rpcConnecting = false;
+
+function scheduleRpcReconnect(delayMs = 5000) {
+  if (rpcReconnectTimer) {
+    clearTimeout(rpcReconnectTimer);
+  }
+  rpcReconnectTimer = setTimeout(() => {
+    rpcReconnectTimer = null;
+    void connectRpc();
+  }, delayMs);
+}
+
 async function connectRpc() {
+  if (rpcConnecting) return;
+  rpcConnecting = true;
+
+  if (rpcReconnectTimer) {
+    clearTimeout(rpcReconnectTimer);
+    rpcReconnectTimer = null;
+  }
+
   if (rpc) {
+    const oldRpc = rpc;
+    rpc = null;
     try {
-      await rpc.destroy();
+      oldRpc.removeAllListeners();
+      await oldRpc.destroy();
     } catch {}
   }
 
@@ -400,35 +424,43 @@ async function connectRpc() {
 
   if (!config.discordClientId || config.discordClientId === 'PEGA_AQUI_TU_CLIENT_ID') {
     console.log('⚠️ Esperando a que configures un Discord Client ID en el panel web...');
+    rpcConnecting = false;
     return;
   }
 
   void refreshAppMetadata(config.discordClientId);
 
-  rpc = new RPC.Client({ transport: 'ipc' });
+  const client = new RPC.Client({ transport: 'ipc' });
+  rpc = client;
 
-  rpc.on('ready', () => {
+  client.on('ready', () => {
+    if (rpc !== client) return;
     rpcReady = true;
     rpcStatus.lastError = null;
-    connectedUser = formatDiscordUser(rpc.user);
+    connectedUser = formatDiscordUser(client.user);
     console.log('✅ Conectado a Discord Rich Presence con Client ID:', config.discordClientId);
     broadcastState(true);
     void tick(true);
   });
 
-  rpc.on('disconnected', () => {
+  client.on('disconnected', () => {
+    if (rpc !== client) return;
     rpcReady = false;
     connectedUser = null;
     console.log('⚠️ Conexión con Discord perdida. Reintentando en 5s...');
     broadcastState(true);
-    setTimeout(() => void connectRpc(), 5000);
+    scheduleRpcReconnect(5000);
   });
 
   try {
-    await rpc.login({ clientId: config.discordClientId });
+    await client.login({ clientId: config.discordClientId });
   } catch {
-    console.log('⏳ Esperando a que Discord esté abierto en tu computadora...');
-    setTimeout(() => void connectRpc(), 5000);
+    if (rpc === client) {
+      console.log('⏳ Esperando a que Discord esté abierto en tu computadora...');
+      scheduleRpcReconnect(5000);
+    }
+  } finally {
+    rpcConnecting = false;
   }
 }
 
