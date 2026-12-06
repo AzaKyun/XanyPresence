@@ -1207,11 +1207,14 @@
       </a>
       <button type="button" class="btn btn-secondary btn-sm" id="updateBtn" onclick="handleUpdateClick()" title="Buscar actualizaciones">🔄 Actualizar</button>
       <button type="button" class="btn btn-secondary btn-sm" onclick="openOnboardingGuide()">❓ Guía / Cambiar ID</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="gearSettingsBtn" onclick="switchMode('settings', true)" title="Perfil y Ajustes de la App">⚙️</button>
       <div class="dirty-pill" id="dirtyBadge">● Cambios sin aplicar</div>
       <div class="status-badge" id="discordStatus">
         <span class="dot" id="discordDot"></span>
         <span id="discordText">Conectando...</span>
       </div>
+      <button type="button" class="btn btn-secondary btn-sm" id="reconnectDiscordBtn" onclick="reconnectDiscord()" title="Reconectar con Discord sin reiniciar">🔌</button>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="openDiagnostics()" title="Diagnóstico rápido de conexión">🩺</button>
       <button class="btn btn-success" id="saveBtn" onclick="saveConfig()">💾 Guardar y Aplicar</button>
       <div class="win-controls" id="winControls" style="display: none;">
         <button type="button" class="win-btn" onclick="window.xanyWindow?.minimize()" title="Minimizar">—</button>
@@ -1294,13 +1297,13 @@
             <button class="tab-btn" id="tabCustom" onclick="switchMode('custom', true)">
               🎮 Personalizado
             </button>
-            <button class="tab-btn" id="tabSettings" onclick="switchMode('settings', true)">
-              ⚙️ Perfil & App
-            </button>
           </div>
 
           <!-- Tab 1: Spotify -->
           <div id="sectionSpotify">
+            <details style="margin: 10px 0 14px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.02);">
+              <summary style="cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text);">⚙️ Opciones avanzadas (Reloj, Grupo/Party, Auto-AFK y Rotación)</summary>
+              <div style="margin-top: 12px;">
             <div class="grid-2">
               <div class="form-group">
                 <label>Prefijo de Letra</label>
@@ -1338,7 +1341,10 @@
 
             <div class="form-group" style="margin-top: 14px;">
               <label>Botón de Enlace 1 (Opcional)</label>
-              <div class="grid-2">
+              <details style="margin: 10px 0 14px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.02);">
+              <summary style="cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text);">⚙️ Opciones avanzadas (Reloj, Grupo/Party, Auto-AFK y Rotación)</summary>
+              <div style="margin-top: 12px;">
+            <div class="grid-2">
                 <input type="text" class="form-control" id="btn1Label" maxlength="32" placeholder="Texto (ej: Escuchar en Spotify)" oninput="onEditorInput()">
                 <input type="url" class="form-control" id="btn1Url" placeholder="https://open.spotify.com/..." oninput="onEditorInput()">
               </div>
@@ -1346,7 +1352,10 @@
 
             <div class="form-group">
               <label>Botón de Enlace 2 (Opcional)</label>
-              <div class="grid-2">
+              <details style="margin: 10px 0 14px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.02);">
+              <summary style="cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text);">⚙️ Opciones avanzadas (Reloj, Grupo/Party, Auto-AFK y Rotación)</summary>
+              <div style="margin-top: 12px;">
+            <div class="grid-2">
                 <input type="text" class="form-control" id="btn2Label" maxlength="32" placeholder="Texto (ej: Mi Instagram)" oninput="onEditorInput()">
                 <input type="url" class="form-control" id="btn2Url" placeholder="https://instagram.com/..." oninput="onEditorInput()">
               </div>
@@ -1386,12 +1395,16 @@
               <small>Se muestra en lugar de <code>{letra}</code> cuando reproduces un gameplay, playlist o canción sin letra.</small>
             </div>
 
+            <details style="margin: 10px 0 14px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.02);">
+              <summary style="cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text);">⚙️ Opciones avanzadas (Reloj, Grupo/Party, Auto-AFK y Rotación)</summary>
+              <div style="margin-top: 12px;">
             <div class="grid-2">
               <div class="form-group">
                 <label>Imagen Grande (URL, Asset o {portada})</label>
                 <div style="display: flex; gap: 6px;">
-                  <input type="text" class="form-control" id="customLargeImg" placeholder="https://... o {portada}" oninput="onEditorInput()">
-                  <button type="button" class="btn btn-secondary btn-sm" onclick="triggerImageUpload('customLargeImg', this)" title="Subir imagen desde tu PC">📁 Subir</button>
+                  <input type="text" class="form-control" id="customLargeImg" placeholder="https://... (o varias separadas por coma)" oninput="onEditorInput()">
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="triggerImageUpload('customLargeImg', this, false)" title="Subir imagen desde tu PC">📁 Subir</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="triggerImageUpload('customLargeImg', this, true)" title="Cargar un .GIF desde tu PC">📁 GIF</button>
                 </div>
                 <div class="chips-row">
                   <button type="button" class="var-chip" onclick="document.getElementById('customLargeImg').value='{portada}';onEditorInput()">Usar {portada} del álbum</button>
@@ -1403,12 +1416,16 @@
               </div>
             </div>
 
+            <details style="margin: 10px 0 14px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.02);">
+              <summary style="cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text);">⚙️ Opciones avanzadas (Reloj, Grupo/Party, Auto-AFK y Rotación)</summary>
+              <div style="margin-top: 12px;">
             <div class="grid-2">
               <div class="form-group">
                 <label>Imagen Pequeña (URL o Asset Key)</label>
                 <div style="display: flex; gap: 6px;">
-                  <input type="text" class="form-control" id="customSmallImg" placeholder="https://... o nombre_asset" oninput="onEditorInput()">
-                  <button type="button" class="btn btn-secondary btn-sm" onclick="triggerImageUpload('customSmallImg', this)" title="Subir imagen desde tu PC">📁 Subir</button>
+                  <input type="text" class="form-control" id="customSmallImg" placeholder="https://... (o varias separadas por coma)" oninput="onEditorInput()">
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="triggerImageUpload('customSmallImg', this, false)" title="Subir imagen desde tu PC">📁 Subir</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="triggerImageUpload('customSmallImg', this, true)" title="Cargar un .GIF desde tu PC">📁 GIF</button>
                 </div>
               </div>
               <div class="form-group">
@@ -1418,6 +1435,9 @@
             </div>
             <input type="file" id="rpcImageFileInput" accept="image/*" style="display: none;" onchange="handleImageFileSelected(event)">
 
+            <details style="margin: 10px 0 14px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.02);">
+              <summary style="cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text);">⚙️ Opciones avanzadas (Reloj, Grupo/Party, Auto-AFK y Rotación)</summary>
+              <div style="margin-top: 12px;">
             <div class="grid-2">
               <div class="form-group">
                 <label>Modo de reloj</label>
@@ -1436,6 +1456,9 @@
               </div>
             </div>
 
+            <details style="margin: 10px 0 14px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.02);">
+              <summary style="cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text);">⚙️ Opciones avanzadas (Reloj, Grupo/Party, Auto-AFK y Rotación)</summary>
+              <div style="margin-top: 12px;">
             <div class="grid-2">
               <div class="form-group">
                 <label>Grupo / Party (Opcional)</label>
@@ -1448,7 +1471,7 @@
                 <label>Auto-AFK al ausentarse</label>
                 <div style="display: flex; gap: 6px; align-items: center;">
                   <label class="toggle">
-                    <input type="checkbox" id="afkEnabled" onchange="onEditorInput()">
+                    <input type="checkbox" id="afkEnabled" onchange="toggleAfkPanel(); onEditorInput()">
                     <span class="slider"></span>
                   </label>
                   <input type="number" class="form-control" id="afkMinutes" min="1" max="120" value="10" style="width: 72px;" oninput="onEditorInput()">
@@ -1457,9 +1480,35 @@
               </div>
             </div>
 
+            <div id="afkConfigPanel" style="display: none; margin-bottom: 12px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: rgba(255,255,255,0.02);">
+              <details style="margin: 10px 0 14px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.02);">
+              <summary style="cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text);">⚙️ Opciones avanzadas (Reloj, Grupo/Party, Auto-AFK y Rotación)</summary>
+              <div style="margin-top: 12px;">
+            <div class="grid-2">
+                <div class="form-group" style="margin-bottom: 0;">
+                  <label>Línea 1 cuando estés AFK</label>
+                  <input type="text" class="form-control" id="afkDetails" maxlength="128" placeholder="💤 Ausente (AFK)" oninput="onEditorInput()">
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                  <label>Línea 2 cuando estés AFK</label>
+                  <input type="text" class="form-control" id="afkState" maxlength="128" placeholder="Vuelvo enseguida" oninput="onEditorInput()">
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Rotación de imágenes y textos (segundos, usa coma para imágenes y | para textos)</label>
+              <input type="number" class="form-control" id="customRotationSec" min="15" max="600" value="30" style="width: 110px;" oninput="onEditorInput()">
+            </div>
+              </div>
+            </details>
+
             <div class="form-group">
               <label>Botón Personalizado 1</label>
-              <div class="grid-2">
+              <details style="margin: 10px 0 14px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.02);">
+              <summary style="cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text);">⚙️ Opciones avanzadas (Reloj, Grupo/Party, Auto-AFK y Rotación)</summary>
+              <div style="margin-top: 12px;">
+            <div class="grid-2">
                 <input type="text" class="form-control" id="customBtn1Label" maxlength="32" placeholder="Texto del botón" oninput="onEditorInput()">
                 <input type="url" class="form-control" id="customBtn1Url" placeholder="https://..." oninput="onEditorInput()">
               </div>
@@ -1467,7 +1516,10 @@
 
             <div class="form-group">
               <label>Botón Personalizado 2</label>
-              <div class="grid-2">
+              <details style="margin: 10px 0 14px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.02);">
+              <summary style="cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text);">⚙️ Opciones avanzadas (Reloj, Grupo/Party, Auto-AFK y Rotación)</summary>
+              <div style="margin-top: 12px;">
+            <div class="grid-2">
                 <input type="text" class="form-control" id="customBtn2Label" maxlength="32" placeholder="Texto del botón" oninput="onEditorInput()">
                 <input type="url" class="form-control" id="customBtn2Url" placeholder="https://..." oninput="onEditorInput()">
               </div>
@@ -1507,6 +1559,9 @@
 
             <h3 style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin-bottom: 12px;">Personalizar perfil en la previsualización</h3>
 
+            <details style="margin: 10px 0 14px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.02);">
+              <summary style="cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text);">⚙️ Opciones avanzadas (Reloj, Grupo/Party, Auto-AFK y Rotación)</summary>
+              <div style="margin-top: 12px;">
             <div class="grid-2">
               <div class="form-group">
                 <label>Nombre visible (opcional)</label>
@@ -1517,6 +1572,9 @@
                 <input type="text" class="form-control" id="previewCustomHandle" placeholder="Auto desde Discord" oninput="onEditorInput()">
               </div>
             </div>
+            <details style="margin: 10px 0 14px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.02);">
+              <summary style="cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text);">⚙️ Opciones avanzadas (Reloj, Grupo/Party, Auto-AFK y Rotación)</summary>
+              <div style="margin-top: 12px;">
             <div class="grid-2">
               <div class="form-group">
                 <label>URL de Avatar (opcional)</label>
@@ -1902,7 +1960,8 @@
       currentMode = mode;
       document.getElementById('tabSpotify').classList.toggle('active', mode === 'spotify');
       document.getElementById('tabCustom').classList.toggle('active', mode === 'custom');
-      document.getElementById('tabSettings').classList.toggle('active', mode === 'settings');
+      document.getElementById('gearSettingsBtn')?.classList.toggle('btn-success', mode === 'settings');
+      document.getElementById('gearSettingsBtn')?.classList.toggle('btn-secondary', mode !== 'settings');
 
       document.getElementById('sectionSpotify').style.display = mode === 'spotify' ? 'block' : 'none';
       document.getElementById('sectionCustom').style.display = mode === 'custom' ? 'block' : 'none';
@@ -2016,6 +2075,9 @@
       document.getElementById('openAtLogin').checked = Boolean(cfg.openAtLogin);
       document.getElementById('afkEnabled').checked = Boolean(cfg.afk?.enabled);
       document.getElementById('afkMinutes').value = cfg.afk?.minutes || 10;
+      document.getElementById('afkDetails').value = cfg.afk?.details || '';
+      document.getElementById('afkState').value = cfg.afk?.state || '';
+      toggleAfkPanel();
       document.getElementById('discordClientId').value = cfg.discordClientId || '';
       document.getElementById('minUpdateIntervalMs').value = cfg.minUpdateIntervalMs || 2500;
 
@@ -2042,6 +2104,7 @@
       document.getElementById('customCountdownTarget').value = custom.countdownTarget || '';
       document.getElementById('customPartySize').value = custom.partySize || '';
       document.getElementById('customPartyMax').value = custom.partyMax || '';
+      document.getElementById('customRotationSec').value = custom.imageRotationSec || 30;
 
       const cBtns = custom.buttons || [];
       document.getElementById('customBtn1Label').value = cBtns[0]?.label || '';
@@ -2445,10 +2508,48 @@
     let uploadTargetInputId = null;
     let uploadTargetBtn = null;
 
-    function triggerImageUpload(inputId, btnEl) {
+    function toggleAfkPanel() {
+      const panel = document.getElementById('afkConfigPanel');
+      if (panel) panel.style.display = document.getElementById('afkEnabled').checked ? 'block' : 'none';
+    }
+
+    async function openDiagnostics() {
+      try {
+        const res = await fetch('/api/diagnostics');
+        const d = await res.json();
+        const lines = [
+          `${d.discordConnected ? '✅' : '❌'} Discord conectado`,
+          `${d.hasClientId ? '✅' : '❌'} Client ID válido`,
+          `${d.enabled ? '✅' : '⏸️'} Rich Presence activado`,
+          d.activeWindow ? `🪟 Ventana detectada: ${d.activeWindow}` : '',
+          d.lastError ? `⚠️ Último error: ${d.lastError}` : '',
+          '',
+          '💡 Nota: Si estás compartiendo pantalla en Discord, Discord oculta el Rich Presence del perfil principal y solo lo muestra en la pestaña "Actividad".',
+        ].filter((x) => x !== '');
+        alert(lines.join('\n'));
+      } catch {
+        showToast('No se pudo obtener el diagnóstico', 'error');
+      }
+    }
+
+    async function reconnectDiscord() {
+      const btn = document.getElementById('reconnectDiscordBtn');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
+      try {
+        await fetch('/api/discord/reconnect', { method: 'POST' });
+        showToast('Reconectando con Discord...', 'success');
+      } catch {
+        showToast('No se pudo reconectar con Discord', 'error');
+      } finally {
+        setTimeout(() => { if (btn) { btn.disabled = false; btn.textContent = '🔌'; } }, 1500);
+      }
+    }
+
+    function triggerImageUpload(inputId, btnEl, gifOnly = false) {
       uploadTargetInputId = inputId;
       uploadTargetBtn = btnEl;
       const fileInput = document.getElementById('rpcImageFileInput');
+      fileInput.accept = gifOnly ? '.gif,image/gif' : 'image/*';
       fileInput.value = '';
       fileInput.click();
     }
@@ -2511,6 +2612,8 @@
         afk: {
           enabled: document.getElementById('afkEnabled').checked,
           minutes: Number(document.getElementById('afkMinutes').value) || 10,
+          details: document.getElementById('afkDetails').value.trim(),
+          state: document.getElementById('afkState').value.trim(),
         },
         discordClientId: document.getElementById('discordClientId').value.trim(),
         minUpdateIntervalMs: Number(document.getElementById('minUpdateIntervalMs').value) || 2500,
@@ -2537,6 +2640,7 @@
           countdownTarget: document.getElementById('customCountdownTarget').value.trim(),
           partySize: Number(document.getElementById('customPartySize').value) || 0,
           partyMax: Number(document.getElementById('customPartyMax').value) || 0,
+          imageRotationSec: Math.max(15, Number(document.getElementById('customRotationSec').value) || 30),
           showTimer: document.getElementById('customTimerMode').value !== 'none',
           buttons: [],
         },

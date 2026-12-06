@@ -1,6 +1,6 @@
 {
   "name": "xany-presence",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "author": "Aza",
   "description": "XanyPresence - Discord Rich Presence con letras de Spotify/YouTube y estado personalizado",
   "main": "electron-main.cjs",

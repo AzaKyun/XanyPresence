@@ -549,14 +549,18 @@ function resolveDynamicVars(str, spData) {
   let out = String(str)
     .replace(/\{hora\}/gi, hora)
     .replace(/\{fecha\}/gi, fecha)
-    .replace(/\{ventana\}/gi, activeWin);
+    .replace(/\{ventana\}/gi, activeWin)
+    .replace(/\{app\}/gi, activeWin);
 
   if (spData && spData.playing && spData.title) {
+    const songQuery = encodeURIComponent(`${spData.title || ''} ${spData.artist || ''}`.trim());
+    const songUrl = `https://open.spotify.com/search/${songQuery}`;
     out = out
       .replace(/\{letra\}/gi, spData.currentLyric || noLyricText || spData.title || '')
       .replace(/\{cancion\}/gi, spData.title || '')
       .replace(/\{artista\}/gi, spData.artist || '')
       .replace(/\{album\}/gi, spData.album || '')
+      .replace(/\{url_cancion\}/gi, songUrl)
       .replace(/\{portada\}/gi, spData.coverUrl && spData.coverUrl !== 'spotify' ? spData.coverUrl : '');
   } else {
     out = out
@@ -564,6 +568,7 @@ function resolveDynamicVars(str, spData) {
       .replace(/\{cancion\}/gi, 'Sin reproducción')
       .replace(/\{artista\}/gi, '')
       .replace(/\{album\}/gi, '')
+      .replace(/\{url_cancion\}/gi, 'https://open.spotify.com/')
       .replace(/\{portada\}/gi, '');
   }
   return out.trim();
@@ -653,18 +658,35 @@ async function tick(force = false) {
     // MODO CUSTOM
     if (config.mode === 'custom') {
       const custom = config.custom || {};
-      const resolvedDetails = resolveDynamicVars(custom.details || '', latestSpotifyState);
-      const resolvedState = resolveDynamicVars(custom.state || '', latestSpotifyState);
-      const resolvedLargeImg = resolveDynamicVars(custom.largeImageKey || '', latestSpotifyState) || undefined;
-      const resolvedSmallImg = resolveDynamicVars(custom.smallImageKey || '', latestSpotifyState) || undefined;
+      const rotSec = Math.max(15, Number(custom.imageRotationSec) || 30);
+      const pickImg = (raw) => {
+        const parts = String(raw || '').split(/[\r\n,]+/).map((s) => s.trim()).filter(Boolean);
+        if (!parts.length) return '';
+        if (parts.length === 1) return parts[0];
+        const idx = Math.floor(Date.now() / (rotSec * 1000)) % parts.length;
+        return parts[idx];
+      };
+      const pickText = (raw) => {
+        const parts = String(raw || '').split('|').map((s) => s.trim()).filter(Boolean);
+        if (!parts.length) return '';
+        if (parts.length === 1) return parts[0];
+        const idx = Math.floor(Date.now() / (rotSec * 1000)) % parts.length;
+        return parts[idx];
+      };
+      const resolvedDetails = resolveDynamicVars(pickText(custom.details), latestSpotifyState);
+      const resolvedState = resolveDynamicVars(pickText(custom.state), latestSpotifyState);
+      const resolvedLargeImg = resolveDynamicVars(pickImg(custom.largeImageKey), latestSpotifyState) || undefined;
+      const resolvedSmallImg = resolveDynamicVars(pickImg(custom.smallImageKey), latestSpotifyState) || undefined;
+      const resolvedLargeText = resolveDynamicVars(custom.largeImageText || '', latestSpotifyState);
+      const resolvedSmallText = resolveDynamicVars(custom.smallImageText || '', latestSpotifyState);
 
       const activity = {
         details: resolvedDetails ? resolvedDetails.slice(0, 128) : undefined,
         state: resolvedState ? resolvedState.slice(0, 128) : undefined,
         largeImageKey: resolvedLargeImg,
-        largeImageText: custom.largeImageText ? String(custom.largeImageText).slice(0, 128) : undefined,
+        largeImageText: resolvedLargeText ? resolvedLargeText.slice(0, 128) : undefined,
         smallImageKey: resolvedSmallImg,
-        smallImageText: custom.smallImageText ? String(custom.smallImageText).slice(0, 128) : undefined,
+        smallImageText: resolvedSmallText ? resolvedSmallText.slice(0, 128) : undefined,
         partySize: Number(custom.partySize) || 0,
         partyMax: Number(custom.partyMax) || 0,
         instance: false,
@@ -1013,6 +1035,42 @@ function startWebServer(listenPort = Number(config.port) || 3550) {
         const ok = updater ? updater.install() : false;
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok }));
+        return;
+      }
+
+      if (req.method === 'GET' && url.pathname === '/api/diagnostics') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          discordConnected: Boolean(rpcReady && rpc),
+          hasClientId: Boolean(config.discordClientId && String(config.discordClientId).trim().length >= 17),
+          mode: config.mode,
+          enabled: Boolean(config.enabled),
+          isAfk: Boolean(rpcStatus.isAfk),
+          lastError: rpcStatus.lastError || null,
+          lastOkAt: rpcStatus.lastOkAt || null,
+          activeWindow: latestSpotifyState.activeWindow || null,
+        }));
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/discord/reconnect') {
+        try {
+          if (rpc) {
+            try { await rpc.destroy(); } catch {}
+            rpc = null;
+          }
+          rpcReady = false;
+          rpcConnecting = false;
+          lastSentKey = null;
+          connectDiscord();
+          setTimeout(() => { void tick(true); }, 1200);
+          broadcastState(true);
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: true }));
+        } catch (e) {
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: e?.message || 'Error al reconectar' }));
+        }
         return;
       }
 
