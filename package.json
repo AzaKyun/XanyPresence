@@ -18,8 +18,7 @@
       {
         "provider": "github",
         "owner": "AzaKyun",
-        "repo": "XanyPresence",
-        "releaseType": "release"
+        "repo": "XanyPresence"
       }
     ],
     "files": [
