@@ -856,7 +856,7 @@ function startWebServer(listenPort = Number(config.port) || 3550) {
         let tooLarge = false;
         req.on('data', (chunk) => {
           body += chunk;
-          if (body.length > 12 * 1024 * 1024) {
+          if (body.length > 16 * 1024 * 1024) {
             tooLarge = true;
             req.destroy();
           }
@@ -875,21 +875,125 @@ function startWebServer(listenPort = Number(config.port) || 3550) {
               res.end(JSON.stringify({ error: 'Formato de imagen inválido' }));
               return;
             }
-            const mime = match[1];
+            const mime = match[1].toLowerCase();
             const buffer = Buffer.from(match[2], 'base64');
-            const form = new FormData();
-            form.append('reqtype', 'fileupload');
-            form.append('fileToUpload', new Blob([buffer], { type: mime }), filename || 'image.png');
+            const extMap = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' };
+            const ext = extMap[mime] || 'png';
+            const cleanBase = String(filename || 'image').replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40) || 'image';
+            const safeName = `${cleanBase}.${ext}`;
 
-            const upRes = await fetch('https://catbox.moe/user/api.php', { method: 'POST', body: form });
-            const text = (await upRes.text()).trim();
-            if (!upRes.ok || !/^https?:\/\//i.test(text)) {
+            const uploaders = [
+              {
+                name: 'catbox.moe',
+                run: async () => {
+                  const form = new FormData();
+                  form.append('reqtype', 'fileupload');
+                  form.append('fileToUpload', new Blob([buffer], { type: mime }), safeName);
+                  const r = await fetch('https://catbox.moe/user/api.php', {
+                    method: 'POST',
+                    headers: { 'User-Agent': 'XanyPresence/1.0' },
+                    body: form,
+                    signal: AbortSignal.timeout(12000),
+                  });
+                  const text = (await r.text()).trim();
+                  if (!r.ok || !/^https?:\/\//i.test(text)) throw new Error(`HTTP ${r.status}`);
+                  return text;
+                },
+              },
+              {
+                name: 'pixhost.to',
+                run: async () => {
+                  const form = new FormData();
+                  form.append('content_type', '0');
+                  form.append('img', new Blob([buffer], { type: mime }), safeName);
+                  const r = await fetch('https://api.pixhost.to/images', {
+                    method: 'POST',
+                    headers: { 'User-Agent': 'XanyPresence/1.0' },
+                    body: form,
+                    signal: AbortSignal.timeout(12000),
+                  });
+                  const json = await r.json().catch(() => null);
+                  const th = json?.th_url;
+                  if (!r.ok || !th) throw new Error(json?.error_msg || `HTTP ${r.status}`);
+                  return String(th).replace(/^https:\/\/t(\d+)\.pixhost\.to\/thumbs\//, 'https://img$1.pixhost.to/images/');
+                },
+              },
+              {
+                name: 'put.icu',
+                run: async () => {
+                  const r = await fetch('https://put.icu/upload/', {
+                    method: 'PUT',
+                    headers: { Accept: 'application/json', 'User-Agent': 'XanyPresence/1.0' },
+                    body: buffer,
+                    signal: AbortSignal.timeout(12000),
+                  });
+                  const json = await r.json().catch(() => null);
+                  if (!r.ok || !json?.direct_url) throw new Error(`HTTP ${r.status}`);
+                  return String(json.direct_url);
+                },
+              },
+              {
+                name: 'litterbox',
+                run: async () => {
+                  const form = new FormData();
+                  form.append('reqtype', 'fileupload');
+                  form.append('time', '72h');
+                  form.append('fileToUpload', new Blob([buffer], { type: mime }), safeName);
+                  const r = await fetch('https://litterbox.catbox.moe/resources/internals/api.php', {
+                    method: 'POST',
+                    headers: { 'User-Agent': 'XanyPresence/1.0' },
+                    body: form,
+                    signal: AbortSignal.timeout(12000),
+                  });
+                  const text = (await r.text()).trim();
+                  if (!r.ok || !/^https?:\/\//i.test(text)) throw new Error(`HTTP ${r.status}`);
+                  return text;
+                },
+              },
+              {
+                name: 'tmpfiles.org',
+                run: async () => {
+                  const form = new FormData();
+                  form.append('file', new Blob([buffer], { type: mime }), safeName);
+                  const r = await fetch('https://tmpfiles.org/api/v1/upload', {
+                    method: 'POST',
+                    headers: { 'User-Agent': 'XanyPresence/1.0' },
+                    body: form,
+                    signal: AbortSignal.timeout(12000),
+                  });
+                  const json = await r.json().catch(() => null);
+                  const rawUrl = json?.data?.url;
+                  if (!r.ok || !rawUrl) throw new Error(`HTTP ${r.status}`);
+                  return String(rawUrl).replace('https://tmpfiles.org/', 'https://tmpfiles.org/dl/');
+                },
+              },
+            ];
+
+            let uploadedUrl = '';
+            let usedHost = '';
+            const errors = [];
+            for (const up of uploaders) {
+              try {
+                const candidate = await up.run();
+                if (/^https?:\/\//i.test(candidate)) {
+                  uploadedUrl = candidate;
+                  usedHost = up.name;
+                  break;
+                }
+              } catch (err) {
+                errors.push(`${up.name}: ${err?.message || 'error'}`);
+              }
+            }
+
+            if (!uploadedUrl) {
+              console.warn('[Upload] Fallaron todos los servidores:', errors.join(' | '));
               res.writeHead(502, { 'Content-Type': 'application/json' });
-              res.end(JSON.stringify({ error: 'No se pudo subir la imagen al servidor público' }));
+              res.end(JSON.stringify({ error: `No se pudo subir la imagen (${errors.join(', ')})` }));
               return;
             }
+
             res.writeHead(200, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ success: true, url: text }));
+            res.end(JSON.stringify({ success: true, url: uploadedUrl, host: usedHost }));
           } catch (e) {
             res.writeHead(400, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ error: e?.message || 'Error al procesar la imagen' }));
