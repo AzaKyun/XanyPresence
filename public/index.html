@@ -1206,12 +1206,12 @@
         <svg viewBox="0 0 24 24"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
       </a>
       <button type="button" class="btn btn-secondary btn-sm" id="updateBtn" onclick="handleUpdateClick()" title="Buscar actualizaciones">🔄 Actualizar</button>
-      <button type="button" class="btn btn-secondary btn-sm" onclick="openOnboardingGuide()">❓ Guía / Cambiar ID</button>
-      <button type="button" class="btn btn-secondary btn-sm" id="gearSettingsBtn" onclick="switchMode('settings', true)" title="Perfil y Ajustes de la App">⚙️</button>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="openOnboardingGuide()" title="Guía / Cambiar Client ID">❓ Guía</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="gearSettingsBtn" onclick="switchMode(currentMode === 'settings' ? 'spotify' : 'settings', true)" title="Perfil y Ajustes de la App">⚙️</button>
       <div class="dirty-pill" id="dirtyBadge">● Cambios sin aplicar</div>
-      <div class="status-badge" id="discordStatus">
+      <div class="status-badge" id="discordStatus" style="max-width: 185px; overflow: hidden;">
         <span class="dot" id="discordDot"></span>
-        <span id="discordText">Conectando...</span>
+        <span id="discordText" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Conectando...</span>
       </div>
       <button type="button" class="btn btn-secondary btn-sm" id="reconnectDiscordBtn" onclick="reconnectDiscord()" title="Reconectar con Discord sin reiniciar">🔌</button>
       <button type="button" class="btn btn-secondary btn-sm" onclick="openDiagnostics()" title="Diagnóstico rápido de conexión">🩺</button>
@@ -1301,9 +1301,6 @@
 
           <!-- Tab 1: Spotify -->
           <div id="sectionSpotify">
-            <details style="margin: 10px 0 14px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.02);">
-              <summary style="cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text);">⚙️ Opciones avanzadas (Reloj, Grupo/Party, Auto-AFK y Rotación)</summary>
-              <div style="margin-top: 12px;">
             <div class="grid-2">
               <div class="form-group">
                 <label>Prefijo de Letra</label>
@@ -1341,10 +1338,7 @@
 
             <div class="form-group" style="margin-top: 14px;">
               <label>Botón de Enlace 1 (Opcional)</label>
-              <details style="margin: 10px 0 14px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.02);">
-              <summary style="cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text);">⚙️ Opciones avanzadas (Reloj, Grupo/Party, Auto-AFK y Rotación)</summary>
-              <div style="margin-top: 12px;">
-            <div class="grid-2">
+              <div class="grid-2">
                 <input type="text" class="form-control" id="btn1Label" maxlength="32" placeholder="Texto (ej: Escuchar en Spotify)" oninput="onEditorInput()">
                 <input type="url" class="form-control" id="btn1Url" placeholder="https://open.spotify.com/..." oninput="onEditorInput()">
               </div>
@@ -1352,10 +1346,7 @@
 
             <div class="form-group">
               <label>Botón de Enlace 2 (Opcional)</label>
-              <details style="margin: 10px 0 14px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.02);">
-              <summary style="cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text);">⚙️ Opciones avanzadas (Reloj, Grupo/Party, Auto-AFK y Rotación)</summary>
-              <div style="margin-top: 12px;">
-            <div class="grid-2">
+              <div class="grid-2">
                 <input type="text" class="form-control" id="btn2Label" maxlength="32" placeholder="Texto (ej: Mi Instagram)" oninput="onEditorInput()">
                 <input type="url" class="form-control" id="btn2Url" placeholder="https://instagram.com/..." oninput="onEditorInput()">
               </div>
@@ -1395,9 +1386,6 @@
               <small>Se muestra en lugar de <code>{letra}</code> cuando reproduces un gameplay, playlist o canción sin letra.</small>
             </div>
 
-            <details style="margin: 10px 0 14px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.02);">
-              <summary style="cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text);">⚙️ Opciones avanzadas (Reloj, Grupo/Party, Auto-AFK y Rotación)</summary>
-              <div style="margin-top: 12px;">
             <div class="grid-2">
               <div class="form-group">
                 <label>Imagen Grande (URL, Asset o {portada})</label>
@@ -1416,9 +1404,6 @@
               </div>
             </div>
 
-            <details style="margin: 10px 0 14px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.02);">
-              <summary style="cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text);">⚙️ Opciones avanzadas (Reloj, Grupo/Party, Auto-AFK y Rotación)</summary>
-              <div style="margin-top: 12px;">
             <div class="grid-2">
               <div class="form-group">
                 <label>Imagen Pequeña (URL o Asset Key)</label>
@@ -1456,9 +1441,6 @@
               </div>
             </div>
 
-            <details style="margin: 10px 0 14px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.02);">
-              <summary style="cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text);">⚙️ Opciones avanzadas (Reloj, Grupo/Party, Auto-AFK y Rotación)</summary>
-              <div style="margin-top: 12px;">
             <div class="grid-2">
               <div class="form-group">
                 <label>Grupo / Party (Opcional)</label>
@@ -1481,10 +1463,7 @@
             </div>
 
             <div id="afkConfigPanel" style="display: none; margin-bottom: 12px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: rgba(255,255,255,0.02);">
-              <details style="margin: 10px 0 14px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.02);">
-              <summary style="cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text);">⚙️ Opciones avanzadas (Reloj, Grupo/Party, Auto-AFK y Rotación)</summary>
-              <div style="margin-top: 12px;">
-            <div class="grid-2">
+              <div class="grid-2">
                 <div class="form-group" style="margin-bottom: 0;">
                   <label>Línea 1 cuando estés AFK</label>
                   <input type="text" class="form-control" id="afkDetails" maxlength="128" placeholder="💤 Ausente (AFK)" oninput="onEditorInput()">
@@ -1505,10 +1484,7 @@
 
             <div class="form-group">
               <label>Botón Personalizado 1</label>
-              <details style="margin: 10px 0 14px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.02);">
-              <summary style="cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text);">⚙️ Opciones avanzadas (Reloj, Grupo/Party, Auto-AFK y Rotación)</summary>
-              <div style="margin-top: 12px;">
-            <div class="grid-2">
+              <div class="grid-2">
                 <input type="text" class="form-control" id="customBtn1Label" maxlength="32" placeholder="Texto del botón" oninput="onEditorInput()">
                 <input type="url" class="form-control" id="customBtn1Url" placeholder="https://..." oninput="onEditorInput()">
               </div>
@@ -1516,10 +1492,7 @@
 
             <div class="form-group">
               <label>Botón Personalizado 2</label>
-              <details style="margin: 10px 0 14px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.02);">
-              <summary style="cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text);">⚙️ Opciones avanzadas (Reloj, Grupo/Party, Auto-AFK y Rotación)</summary>
-              <div style="margin-top: 12px;">
-            <div class="grid-2">
+              <div class="grid-2">
                 <input type="text" class="form-control" id="customBtn2Label" maxlength="32" placeholder="Texto del botón" oninput="onEditorInput()">
                 <input type="url" class="form-control" id="customBtn2Url" placeholder="https://..." oninput="onEditorInput()">
               </div>
@@ -1528,6 +1501,10 @@
 
           <!-- Tab 3: Settings -->
           <div id="sectionSettings" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+              <strong style="font-size: 14px;">⚙️ Perfil y Ajustes de la App</strong>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="switchMode('spotify', true)">← Volver</button>
+            </div>
             <div class="info-callout" id="autoDetectedBanner">
               Si Discord está abierto en tu PC, tu <strong>avatar</strong>, <strong>nombre</strong>, <strong>usuario</strong> y el <strong>nombre de la App</strong> se detectan automáticamente en vivo. Solo llena los campos de abajo si quieres sobrescribirlos.
             </div>
@@ -1559,9 +1536,6 @@
 
             <h3 style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin-bottom: 12px;">Personalizar perfil en la previsualización</h3>
 
-            <details style="margin: 10px 0 14px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.02);">
-              <summary style="cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text);">⚙️ Opciones avanzadas (Reloj, Grupo/Party, Auto-AFK y Rotación)</summary>
-              <div style="margin-top: 12px;">
             <div class="grid-2">
               <div class="form-group">
                 <label>Nombre visible (opcional)</label>
@@ -1572,9 +1546,6 @@
                 <input type="text" class="form-control" id="previewCustomHandle" placeholder="Auto desde Discord" oninput="onEditorInput()">
               </div>
             </div>
-            <details style="margin: 10px 0 14px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.02);">
-              <summary style="cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text);">⚙️ Opciones avanzadas (Reloj, Grupo/Party, Auto-AFK y Rotación)</summary>
-              <div style="margin-top: 12px;">
             <div class="grid-2">
               <div class="form-group">
                 <label>URL de Avatar (opcional)</label>
@@ -1966,6 +1937,8 @@
       document.getElementById('sectionSpotify').style.display = mode === 'spotify' ? 'block' : 'none';
       document.getElementById('sectionCustom').style.display = mode === 'custom' ? 'block' : 'none';
       document.getElementById('sectionSettings').style.display = mode === 'settings' ? 'block' : 'none';
+      const tabsBar = document.querySelector('.tabs-bar');
+      if (tabsBar) tabsBar.style.display = mode === 'settings' ? 'none' : 'flex';
       document.getElementById('lyricsStreamBox').style.display = mode === 'spotify' ? 'block' : 'none';
 
       if (userInitiated && mode !== 'settings' && savedConfig.mode && mode !== savedConfig.mode) {

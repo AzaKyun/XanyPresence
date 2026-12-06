@@ -51,7 +51,7 @@ function createWindow(port = activePort) {
     height: 820,
     minWidth: 920,
     minHeight: 640,
-    frame: false,
+    titleBarStyle: 'hidden',
     title: 'XanyPresence',
     icon: getIcon(),
     backgroundColor: '#0c0d10',
