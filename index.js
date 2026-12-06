@@ -884,23 +884,6 @@ function startWebServer(listenPort = Number(config.port) || 3550) {
 
             const uploaders = [
               {
-                name: 'catbox.moe',
-                run: async () => {
-                  const form = new FormData();
-                  form.append('reqtype', 'fileupload');
-                  form.append('fileToUpload', new Blob([buffer], { type: mime }), safeName);
-                  const r = await fetch('https://catbox.moe/user/api.php', {
-                    method: 'POST',
-                    headers: { 'User-Agent': 'XanyPresence/1.0' },
-                    body: form,
-                    signal: AbortSignal.timeout(12000),
-                  });
-                  const text = (await r.text()).trim();
-                  if (!r.ok || !/^https?:\/\//i.test(text)) throw new Error(`HTTP ${r.status}`);
-                  return text;
-                },
-              },
-              {
                 name: 'pixhost.to',
                 run: async () => {
                   const form = new FormData();
