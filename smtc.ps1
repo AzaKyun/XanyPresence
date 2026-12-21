@@ -45,7 +45,90 @@ function Get-ActiveAppName {
     return ""
 }
 
+function Get-RunningGameName {
+    try {
+        $knownGames = @{
+            'VALORANT-Win64-Shipping' = 'VALORANT'
+            'VALORANT' = 'VALORANT'
+            'League of Legends' = 'League of Legends'
+            'LeagueClientUx' = 'League of Legends'
+            'cs2' = 'Counter-Strike 2'
+            'csgo' = 'Counter-Strike: Global Offensive'
+            'FortniteClient-Win64-Shipping' = 'Fortnite'
+            'RobloxPlayerBeta' = 'Roblox'
+            'Minecraft.Windows' = 'Minecraft Bedrock'
+            'GTA5' = 'Grand Theft Auto V'
+            'GTA5_Enhanced' = 'Grand Theft Auto V'
+            'FiveM' = 'FiveM'
+            'FiveM_GTAProcess' = 'FiveM'
+            'r5apex' = 'Apex Legends'
+            'Overwatch' = 'Overwatch 2'
+            'RocketLeague' = 'Rocket League'
+            'GenshinImpact' = 'Genshin Impact'
+            'StarRail' = 'Honkai: Star Rail'
+            'ZenlessZoneZero' = 'Zenless Zone Zero'
+            'ELDENRING' = 'Elden Ring'
+            'Cyberpunk2077' = 'Cyberpunk 2077'
+            'TslGame' = 'PUBG: BATTLEGROUNDS'
+            'RainbowSix' = 'Rainbow Six Siege'
+            'RainbowSix_Vulkan' = 'Rainbow Six Siege'
+            'RainbowSix_BE' = 'Rainbow Six Siege'
+            'DeadByDaylight-Win64-Shipping' = 'Dead by Daylight'
+            'dota2' = 'Dota 2'
+            'Palworld-Win64-Shipping' = 'Palworld'
+            'Marvel-Win64-Shipping' = 'Marvel Rivals'
+            'Terraria' = 'Terraria'
+            'Stardew Valley' = 'Stardew Valley'
+            'GeometryDash' = 'Geometry Dash'
+            'osu!' = 'osu!'
+            'HollowKnight' = 'Hollow Knight'
+            'hollow_knight' = 'Hollow Knight'
+            'Phasmophobia' = 'Phasmophobia'
+            'Lethal Company' = 'Lethal Company'
+            'REPO' = 'R.E.P.O.'
+            'Among Us' = 'Among Us'
+            'RustClient' = 'Rust'
+            'SoTGame' = 'Sea of Thieves'
+            'ForzaHorizon5' = 'Forza Horizon 5'
+            'EscapeFromTarkov' = 'Escape from Tarkov'
+            'helldivers2' = 'Helldivers 2'
+            'bg3' = "Baldur's Gate 3"
+            'bg3_dx11' = "Baldur's Gate 3"
+            'RDR2' = 'Red Dead Redemption 2'
+            'RedDeadRedemption2' = 'Red Dead Redemption 2'
+        }
+
+        $procs = Get-Process -ErrorAction SilentlyContinue
+        foreach ($p in $procs) {
+            if ($knownGames.ContainsKey($p.ProcessName)) {
+                return $knownGames[$p.ProcessName]
+            }
+            if ($p.ProcessName -eq 'javaw' -and $p.MainWindowTitle -match 'Minecraft|Lunar Client|Badlion|Feather') {
+                return 'Minecraft'
+            }
+        }
+
+        $ignoreProcs = @('steam','steamwebhelper','EpicGamesLauncher','RiotClientServices','RiotClientUx','EADesktop','Battle.net','upc','UbisoftConnect','chrome','msedge','opera','firefox','brave','Discord','Spotify','Code','explorer','XanyPresence','electron')
+        foreach ($p in $procs) {
+            if ($p.MainWindowHandle -eq [IntPtr]::Zero -or -not $p.MainWindowTitle) { continue }
+            if ($ignoreProcs -contains $p.ProcessName) { continue }
+            try {
+                $exePath = $p.Path
+                if ($exePath -and ($exePath -match '\\steamapps\\common\\([^\\]+)\\' -or $exePath -match '\\Epic Games\\([^\\]+)\\' -or $exePath -match '\\XboxGames\\([^\\]+)\\')) {
+                    $folderGame = $Matches[1]
+                    if ($folderGame -and $folderGame -notmatch 'Steamworks|DirectX|Redist|Launcher') {
+                        return $folderGame
+                    }
+                }
+            } catch {}
+        }
+    } catch {}
+    return ""
+}
+
 $manager = $null
+$loopTick = 0
+$cachedGame = ""
 try {
     $manager = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
 } catch {}
@@ -60,6 +143,11 @@ while ($true) {
     }
 
     $activeWin = Get-ActiveAppName
+    if (($loopTick % 3) -eq 0) {
+        $cachedGame = Get-RunningGameName
+    }
+    $loopTick++
+    $activeGame = $cachedGame
 
     try {
         if (-not $manager) {
@@ -108,7 +196,7 @@ while ($true) {
         }
 
         if (-not $target) {
-            $emptyObj = [ordered]@{ playing = $false; activeWindow = $activeWin }
+            $emptyObj = [ordered]@{ playing = $false; activeWindow = $activeWin; activeGame = $activeGame }
             Write-Output ($emptyObj | ConvertTo-Json -Compress)
         } else {
             $playback = $target.GetPlaybackInfo()
@@ -129,6 +217,7 @@ while ($true) {
                 status = $status
                 source = $target.SourceAppUserModelId
                 activeWindow = $activeWin
+                activeGame = $activeGame
                 title = $props.Title
                 artist = $props.Artist
                 album = $props.AlbumTitle
@@ -138,7 +227,7 @@ while ($true) {
             Write-Output ($obj | ConvertTo-Json -Compress)
         }
     } catch {
-        $errObj = [ordered]@{ playing = $false; activeWindow = $activeWin }
+        $errObj = [ordered]@{ playing = $false; activeWindow = $activeWin; activeGame = $activeGame }
         Write-Output ($errObj | ConvertTo-Json -Compress)
     }
 

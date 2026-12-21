@@ -1,7 +1,10 @@
 const { app, BrowserWindow, Tray, Menu, shell, nativeImage, ipcMain, powerMonitor } = require('electron');
 const { autoUpdater } = require('electron-updater');
+const { execFile } = require('node:child_process');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+
+const startedAtLogin = process.argv.includes('--autostart');
 
 let mainWindow = null;
 let tray = null;
@@ -42,15 +45,24 @@ ipcMain.on('xany-win', (_event, action) => {
   else if (action === 'maximize') {
     if (mainWindow.isMaximized()) mainWindow.unmaximize();
     else mainWindow.maximize();
-  } else if (action === 'close') mainWindow.hide();
+  } else if (action === 'close') {
+    const closeBehavior = globalThis.__xanyControls?.getCloseBehavior?.() || 'minimize';
+    if (closeBehavior === 'quit') {
+      isQuitting = true;
+      app.quit();
+    } else {
+      mainWindow.hide();
+    }
+  }
 });
 
-function createWindow(port = activePort) {
+function createWindow(port = activePort, showWindow = true) {
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 820,
     minWidth: 920,
     minHeight: 640,
+    show: showWindow,
     titleBarStyle: 'hidden',
     title: 'XanyPresence',
     icon: getIcon(),
@@ -70,7 +82,8 @@ function createWindow(port = activePort) {
   });
 
   mainWindow.on('close', (event) => {
-    if (!isQuitting) {
+    const closeBehavior = globalThis.__xanyControls?.getCloseBehavior?.() || 'minimize';
+    if (!isQuitting && closeBehavior !== 'quit') {
       event.preventDefault();
       mainWindow.hide();
     }
@@ -142,25 +155,60 @@ function createTray() {
   });
 }
 
+function applyOpenAtLogin(openAtLogin) {
+  const enabled = Boolean(openAtLogin);
+  const args = app.isPackaged ? ['--autostart'] : [path.resolve(__dirname), '--autostart'];
+  try {
+    app.setLoginItemSettings({
+      openAtLogin: enabled,
+      path: process.execPath,
+      args,
+    });
+  } catch {}
+
+  if (process.platform === 'win32') {
+    const runKey = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
+    const cmdVal = `"${process.execPath}" ${args.map((a) => `"${a}"`).join(' ')}`;
+    if (enabled) {
+      execFile('reg.exe', ['add', runKey, '/v', 'XanyPresence', '/t', 'REG_SZ', '/d', cmdVal, '/f'], { windowsHide: true }, () => {});
+    } else {
+      execFile('reg.exe', ['delete', runKey, '/v', 'XanyPresence', '/f'], { windowsHide: true }, () => {});
+    }
+  }
+}
+
 if (gotLock) {
   app.whenReady().then(async () => {
     await import(pathToFileURL(path.join(__dirname, 'index.js')).href);
     if (globalThis.__xanyControls) {
-      globalThis.__xanyControls.setOpenAtLogin = (openAtLogin) => {
+      globalThis.__xanyControls.setOpenAtLogin = applyOpenAtLogin;
+      globalThis.__xanyControls.setAlwaysOnTop = (val) => {
         try {
-          if (app.isPackaged) {
-            app.setLoginItemSettings({
-              openAtLogin: Boolean(openAtLogin),
-              path: process.execPath,
-            });
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.setAlwaysOnTop(Boolean(val));
           }
         } catch {}
       };
+      globalThis.__xanyControls.openDataDir = () => {
+        try {
+          const targetDir = process.env.XANY_DATA_DIR || __dirname;
+          void shell.openPath(targetDir);
+          return true;
+        } catch {
+          return false;
+        }
+      };
+      if (typeof globalThis.__xanyControls.getOpenAtLogin === 'function') {
+        applyOpenAtLogin(globalThis.__xanyControls.getOpenAtLogin());
+      }
     }
     activePort = (await globalThis.__xanyReady) || 3550;
     setupAutoUpdater();
     createTray();
-    createWindow(activePort);
+    createWindow(activePort, !startedAtLogin);
+    if (globalThis.__xanyControls?.getAlwaysOnTop?.()) {
+      globalThis.__xanyControls.setAlwaysOnTop(true);
+    }
   });
 }
 
@@ -232,8 +280,14 @@ function setupAutoUpdater() {
     },
     install: () => {
       if (!app.isPackaged) return false;
-      isQuitting = true;
-      autoUpdater.quitAndInstall(false, true);
+      setTimeout(() => {
+        cleanupForQuit();
+        app.releaseSingleInstanceLock();
+        autoUpdater.quitAndInstall(false, true);
+        setTimeout(() => {
+          app.exit(0);
+        }, 500);
+      }, 100);
       return true;
     },
   };
@@ -245,6 +299,30 @@ function setupAutoUpdater() {
   }
 }
 
+function cleanupForQuit() {
+  isQuitting = true;
+  if (tray) {
+    tray.destroy();
+    tray = null;
+  }
+  globalThis.__xanyControls?.shutdown?.();
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.destroy();
+    mainWindow = null;
+  }
+}
+
+app.on('window-all-closed', () => {
+  if (isQuitting) {
+    app.quit();
+  }
+});
+
 app.on('before-quit', () => {
   isQuitting = true;
+  if (tray) {
+    tray.destroy();
+    tray = null;
+  }
+  globalThis.__xanyControls?.shutdown?.();
 });

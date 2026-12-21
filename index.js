@@ -1,10 +1,14 @@
 import { execFile, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
 import { resolve, dirname } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import ffmpegPath from 'ffmpeg-static';
 import RPC from 'discord-rpc';
+
+const resolvedFfmpegPath = ffmpegPath ? String(ffmpegPath).replace('app.asar', 'app.asar.unpacked') : null;
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const dataDir = process.env.XANY_DATA_DIR || __dirname;
@@ -33,15 +37,43 @@ const DEFAULT_CONFIG = {
   trackPrefix: '🎵 ',
   noLyricFallback: 'Sin letra sincronizada',
   openAtLogin: false,
+  closeBehavior: 'minimize',
+  alwaysOnTop: false,
+  pauseGraceSec: 0,
+  preferredDiscordTheme: 'ash',
   buttons: [],
+  activePresetId: '',
   presets: [],
   afk: {
     enabled: false,
     minutes: 10,
+    discordClientId: '',
+    activityType: 0,
+    statusDisplayType: 0,
     details: '💤 Ausente (AFK)',
     state: 'Vuelvo enseguida',
+    largeImageKey: '',
+    largeImageText: '',
+    smallImageKey: '',
+    smallImageText: '',
+    timerMode: 'elapsed',
+    countdownTarget: '',
+    partySize: 0,
+    partyMax: 0,
+    buttons: [],
   },
-  previewProfile: { name: '', handle: '', avatar: '', banner: '' },
+  previewProfile: {
+    name: '',
+    handle: '',
+    avatar: '',
+    banner: '',
+    themePrimary: '',
+    themeAccent: '',
+    badges: ['hypesquad_balance', 'nitro', 'active_dev'],
+    pronouns: '',
+    customStatus: '',
+    status: 'online',
+  },
   custom: {
     details: '🎵 {cancion}',
     state: '🎤 {letra}',
@@ -106,11 +138,15 @@ const trackCache = new Map();
 const appMetadataCache = new Map();
 const sseClients = new Set();
 let customStartTime = Date.now();
-let latestSpotifyState = { playing: false, sampledAt: Date.now(), activeWindow: '' };
+let latestSpotifyState = { playing: false, sampledAt: Date.now(), activeWindow: '', activeGame: '' };
 let smtcDaemon = null;
+let smtcRestartTimer = null;
+let activeHttpServer = null;
+let tickTimer = null;
+let isShuttingDown = false;
 
 function startSmtcDaemon() {
-  if (smtcDaemon) return;
+  if (smtcDaemon || isShuttingDown) return;
   syncSmtcSourceFile();
   smtcDaemon = spawn(
     'powershell.exe',
@@ -134,7 +170,12 @@ function startSmtcDaemon() {
 
   smtcDaemon.on('exit', () => {
     smtcDaemon = null;
-    setTimeout(startSmtcDaemon, 1500);
+    if (!isShuttingDown) {
+      smtcRestartTimer = setTimeout(() => {
+        smtcRestartTimer = null;
+        startSmtcDaemon();
+      }, 1500);
+    }
   });
 }
 
@@ -232,10 +273,8 @@ async function fetchTrackAssets(artist, title, album) {
   }
 
   const result = { coverUrl, lyrics };
-  if (trackCache.size >= 200) {
-    const oldestKey = trackCache.keys().next().value;
-    if (oldestKey) trackCache.delete(oldestKey);
-  }
+  // Keep only the current playing track in RAM to avoid memory growth
+  trackCache.clear();
   trackCache.set(key, result);
   return result;
 }
@@ -326,11 +365,15 @@ let rpc = null;
 let rpcReady = false;
 let connectedUser = null;
 let currentAppMeta = null;
+let presetAppMeta = null;
+let afkAppMeta = null;
+let activeRpcClientId = '';
 let lastSentKey = '';
 let lastUpdateAt = 0;
 let currentActivity = null;
 let tickInFlight = false;
 let lastBroadcastSignature = '';
+let spotifyPausedAt = 0;
 let rpcStatus = { lastOkAt: null, lastError: null, isAfk: false };
 
 function buildPublicState() {
@@ -340,8 +383,11 @@ function buildPublicState() {
     discord: {
       connected: rpcReady,
       clientId: config.discordClientId,
+      activeClientId: activeRpcClientId || config.discordClientId,
       user: connectedUser,
       app: currentAppMeta,
+      presetApp: presetAppMeta,
+      afkApp: afkAppMeta,
     },
     rpcStatus,
     spotify: latestSpotifyState,
@@ -384,13 +430,32 @@ function broadcastState(force = false) {
 
 async function refreshAppMetadata(clientId) {
   currentAppMeta = await fetchAppMetadata(clientId);
+  const activePreset = (config.presets || []).find((p) => p.id === config.activePresetId);
+  const presetId = String(activePreset?.discordClientId || '').trim();
+  presetAppMeta = presetId.length >= 17 ? await fetchAppMetadata(presetId) : null;
+  const afkId = String(config.afk?.discordClientId || '').trim();
+  afkAppMeta = afkId.length >= 17 ? await fetchAppMetadata(afkId) : null;
   broadcastState(true);
+}
+
+function getDesiredClientId(isAfkNow = rpcStatus.isAfk) {
+  const afkId = String(config.afk?.discordClientId || '').trim();
+  if (isAfkNow && afkId.length >= 17 && afkId !== 'PEGA_AQUI_TU_CLIENT_ID') {
+    return afkId;
+  }
+  const activePreset = (config.presets || []).find((p) => p.id === config.activePresetId);
+  const presetId = String(activePreset?.discordClientId || '').trim();
+  if (presetId.length >= 17 && presetId !== 'PEGA_AQUI_TU_CLIENT_ID') {
+    return presetId;
+  }
+  return String(config.discordClientId || '').trim();
 }
 
 let rpcReconnectTimer = null;
 let rpcConnecting = false;
 
 function scheduleRpcReconnect(delayMs = 5000) {
+  if (isShuttingDown) return;
   if (rpcReconnectTimer) {
     clearTimeout(rpcReconnectTimer);
   }
@@ -400,8 +465,8 @@ function scheduleRpcReconnect(delayMs = 5000) {
   }, delayMs);
 }
 
-async function connectRpc() {
-  if (rpcConnecting) return;
+async function connectRpc(targetClientId = null) {
+  if (rpcConnecting || isShuttingDown) return;
   rpcConnecting = true;
 
   if (rpcReconnectTimer) {
@@ -414,15 +479,20 @@ async function connectRpc() {
     rpc = null;
     try {
       oldRpc.removeAllListeners();
-      await oldRpc.destroy();
+      await Promise.race([
+        oldRpc.destroy().catch(() => {}),
+        new Promise((r) => setTimeout(r, 1200)),
+      ]);
     } catch {}
   }
 
   rpcReady = false;
   connectedUser = null;
+  const desiredClientId = (targetClientId || getDesiredClientId() || '').trim();
+  activeRpcClientId = desiredClientId;
   broadcastState(true);
 
-  if (!config.discordClientId || config.discordClientId === 'PEGA_AQUI_TU_CLIENT_ID') {
+  if (!desiredClientId || desiredClientId === 'PEGA_AQUI_TU_CLIENT_ID') {
     console.log('⚠️ Esperando a que configures un Discord Client ID en el panel web...');
     rpcConnecting = false;
     return;
@@ -438,7 +508,7 @@ async function connectRpc() {
     rpcReady = true;
     rpcStatus.lastError = null;
     connectedUser = formatDiscordUser(client.user);
-    console.log('✅ Conectado a Discord Rich Presence con Client ID:', config.discordClientId);
+    console.log('✅ Conectado a Discord Rich Presence con Client ID:', desiredClientId);
     broadcastState(true);
     void tick(true);
   });
@@ -447,17 +517,25 @@ async function connectRpc() {
     if (rpc !== client) return;
     rpcReady = false;
     connectedUser = null;
-    console.log('⚠️ Conexión con Discord perdida. Reintentando en 5s...');
+    console.log('⚠️ Conexión con Discord perdida. Reintentando en 4s...');
     broadcastState(true);
-    scheduleRpcReconnect(5000);
+    scheduleRpcReconnect(4000);
   });
 
   try {
-    await client.login({ clientId: config.discordClientId });
+    await Promise.race([
+      client.login({ clientId: desiredClientId }),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('IPC login timeout')), 8000)),
+    ]);
   } catch {
     if (rpc === client) {
+      try {
+        client.removeAllListeners();
+        await Promise.race([client.destroy().catch(() => {}), new Promise((r) => setTimeout(r, 600))]);
+      } catch {}
+      if (rpc === client) rpc = null;
       console.log('⏳ Esperando a que Discord esté abierto en tu computadora...');
-      scheduleRpcReconnect(5000);
+      scheduleRpcReconnect(4000);
     }
   } finally {
     rpcConnecting = false;
@@ -485,9 +563,14 @@ function sanitizeButtons(buttons) {
   return filtered.length > 0 ? filtered : undefined;
 }
 
-const VALID_ACTIVITY_TYPES = new Set([0, 2, 3, 5]);
+const VALID_ACTIVITY_TYPES = new Set([0, 1, 2, 3, 5]);
 function getActivityType() {
   const t = Number(config.activityType);
+  if (t === -1) {
+    if (latestSpotifyState.activeGame) return 0;
+    if (latestSpotifyState.playing && latestSpotifyState.title) return 2;
+    return 0;
+  }
   return VALID_ACTIVITY_TYPES.has(t) ? t : 0;
 }
 
@@ -497,18 +580,26 @@ function getStatusDisplayType() {
 }
 
 async function sendRpcActivity(activity) {
+  const actType = activity.activityType !== undefined ? Number(activity.activityType) : getActivityType();
+  const dispType = activity.statusDisplayType !== undefined ? Number(activity.statusDisplayType) : getStatusDisplayType();
   const payload = {
-    type: getActivityType(),
-    status_display_type: getStatusDisplayType(),
+    type: [0, 1, 2, 3, 5].includes(actType) ? actType : 0,
+    status_display_type: [0, 1, 2].includes(dispType) ? dispType : 0,
     details: activity.details,
     state: activity.state,
     instance: !!activity.instance,
   };
   if (activity.startTimestamp || activity.endTimestamp) {
-    payload.timestamps = {
-      start: activity.startTimestamp,
-      end: activity.endTimestamp,
-    };
+    const timestamps = {};
+    if (Number.isFinite(Number(activity.startTimestamp)) && Number(activity.startTimestamp) > 0) {
+      timestamps.start = Math.floor(Number(activity.startTimestamp));
+    }
+    if (Number.isFinite(Number(activity.endTimestamp)) && Number(activity.endTimestamp) > 0) {
+      timestamps.end = Math.floor(Number(activity.endTimestamp));
+    }
+    if (timestamps.start || timestamps.end) {
+      payload.timestamps = timestamps;
+    }
   }
   if (
     activity.largeImageKey ||
@@ -523,10 +614,17 @@ async function sendRpcActivity(activity) {
       small_text: activity.smallImageText,
     };
   }
-  if (activity.partySize > 0 && activity.partyMax >= activity.partySize) {
+  const rawPartySize = Number(activity.partySize) || 0;
+  if (rawPartySize > 0) {
+    const pSize = Math.max(1, Math.min(99, Math.floor(rawPartySize)));
+    const rawPartyMax = Number(activity.partyMax) || 0;
+    const pMax = Math.max(pSize, Math.min(99, Math.floor(rawPartyMax > 0 ? rawPartyMax : pSize)));
+    if (!payload.state) {
+      payload.state = 'En grupo';
+    }
     payload.party = {
       id: 'xany_party',
-      size: [Number(activity.partySize), Number(activity.partyMax)],
+      size: [pSize, pMax],
     };
   }
   if (activity.buttons) {
@@ -544,12 +642,24 @@ function resolveDynamicVars(str, spData) {
   const hora = nowDate.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
   const fecha = nowDate.toLocaleDateString('es-ES');
   const activeWin = latestSpotifyState.activeWindow || 'Escritorio';
+  const activeGame = latestSpotifyState.activeGame || 'Ningún juego';
   const noLyricText = config.noLyricFallback ? String(config.noLyricFallback).trim() : '';
+  const hasGame = Boolean(latestSpotifyState.activeGame);
+  const hasMusic = Boolean(spData && spData.playing && spData.title);
+  const autoText = hasGame
+    ? latestSpotifyState.activeGame
+    : (hasMusic ? spData.title : (noLyricText || activeWin || 'En el escritorio'));
+  const autoEmojiText = hasGame
+    ? `🎮 ${latestSpotifyState.activeGame}`
+    : (hasMusic ? `🎵 ${spData.title}` : `💻 ${noLyricText || activeWin || 'En el escritorio'}`);
 
   let out = String(str)
     .replace(/\{hora\}/gi, hora)
     .replace(/\{fecha\}/gi, fecha)
     .replace(/\{ventana\}/gi, activeWin)
+    .replace(/\{juego\}/gi, activeGame)
+    .replace(/\{auto_emoji\}/gi, autoEmojiText)
+    .replace(/\{auto\}/gi, autoText)
     .replace(/\{app\}/gi, activeWin);
 
   if (spData && spData.playing && spData.title) {
@@ -574,15 +684,42 @@ function resolveDynamicVars(str, spData) {
   return out.trim();
 }
 
-function parseCountdownTarget(targetStr) {
-  if (!targetStr) return null;
+const countdownAnchors = new Map();
+
+function parseCountdownTarget(targetStr, scope = 'custom') {
+  if (!targetStr) {
+    countdownAnchors.delete(scope);
+    return null;
+  }
   const s = String(targetStr).trim();
+  if (!s) {
+    countdownAnchors.delete(scope);
+    return null;
+  }
   if (/^\d{1,2}:\d{2}$/.test(s)) {
     const [hh, mm] = s.split(':').map(Number);
-    const d = new Date();
-    d.setHours(hh, mm, 0, 0);
-    if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
-    return d.getTime();
+    if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+      const d = new Date();
+      d.setHours(hh, mm, 0, 0);
+      if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
+      return d.getTime();
+    }
+  }
+  const relMatch = s.match(/^(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?\s*(?:(\d+)\s*s)?$/i);
+  if (relMatch && (relMatch[1] || relMatch[2] || relMatch[3])) {
+    const h = Number(relMatch[1] || 0);
+    const m = Number(relMatch[2] || 0);
+    const sec = Number(relMatch[3] || 0);
+    const durationMs = (h * 3600 + m * 60 + sec) * 1000;
+    if (durationMs > 0) {
+      const prev = countdownAnchors.get(scope);
+      if (!prev || prev.raw !== s) {
+        const endMs = Date.now() + durationMs;
+        countdownAnchors.set(scope, { raw: s, endMs });
+        return endMs;
+      }
+      return prev.endMs > Date.now() ? prev.endMs : null;
+    }
   }
   const ms = Date.parse(s);
   return Number.isFinite(ms) && ms > Date.now() ? ms : null;
@@ -609,16 +746,52 @@ async function tick(force = false) {
     // Check Auto-AFK
     const idleSec = typeof globalThis.__xanyIdleSec === 'function' ? globalThis.__xanyIdleSec() : 0;
     const afkThreshold = Math.max(1, Number(config.afk?.minutes) || 10) * 60;
-    if (config.afk?.enabled && idleSec >= afkThreshold) {
+    const isAfkNow = Boolean(config.afk?.enabled && idleSec >= afkThreshold);
+    const desiredClientId = getDesiredClientId(isAfkNow);
+    if (desiredClientId && desiredClientId !== activeRpcClientId && !rpcConnecting) {
+      rpcStatus.isAfk = isAfkNow;
+      lastSentKey = '';
+      await connectRpc(desiredClientId);
+      return;
+    }
+
+    if (isAfkNow) {
       rpcStatus.isAfk = true;
+      const afk = config.afk || {};
+      const afkDetails = resolveDynamicVars(afk.details || '💤 Ausente (AFK)', latestSpotifyState);
+      const afkState = resolveDynamicVars(afk.state || 'Vuelvo enseguida', latestSpotifyState);
+      const afkLargeImg = resolveDynamicVars(afk.largeImageKey || '', latestSpotifyState) || undefined;
+      const afkSmallImg = resolveDynamicVars(afk.smallImageKey || '', latestSpotifyState) || undefined;
+      const afkLargeText = resolveDynamicVars(afk.largeImageText || '', latestSpotifyState);
+      const afkSmallText = resolveDynamicVars(afk.smallImageText || '', latestSpotifyState);
       const afkActivity = {
-        details: (config.afk.details || '💤 Ausente (AFK)').slice(0, 128),
-        state: (config.afk.state || 'Vuelvo enseguida').slice(0, 128),
-        largeImageKey: config.custom?.largeImageKey || undefined,
-        startTimestamp: now - idleSec * 1000,
+        activityType: afk.activityType !== undefined ? Number(afk.activityType) : 0,
+        statusDisplayType: afk.statusDisplayType !== undefined ? Number(afk.statusDisplayType) : 0,
+        details: afkDetails ? afkDetails.slice(0, 128) : undefined,
+        state: afkState ? afkState.slice(0, 128) : undefined,
+        largeImageKey: afkLargeImg,
+        largeImageText: afkLargeText ? afkLargeText.slice(0, 128) : undefined,
+        smallImageKey: afkSmallImg,
+        smallImageText: afkSmallText ? afkSmallText.slice(0, 128) : undefined,
+        partySize: Number(afk.partySize) || 0,
+        partyMax: Number(afk.partyMax) || 0,
         instance: false,
       };
-      const sendKey = `AFK|${afkActivity.details}|${afkActivity.state}`;
+      const afkTimerMode = afk.timerMode || 'elapsed';
+      if (afkTimerMode === 'elapsed') {
+        afkActivity.startTimestamp = now - idleSec * 1000;
+      } else if (afkTimerMode === 'countdown') {
+        const endMs = parseCountdownTarget(afk.countdownTarget, 'afk');
+        if (endMs) afkActivity.endTimestamp = endMs;
+      }
+      const afkBtns = sanitizeButtons(afk.buttons);
+      if (afkBtns) afkActivity.buttons = afkBtns;
+
+      const sendKey = JSON.stringify({
+        ...afkActivity,
+        startTimestamp: afkTimerMode === 'elapsed' ? 'ELAPSED' : afkActivity.startTimestamp,
+        mode: 'AFK',
+      });
       if (rpcReady && rpc && (sendKey !== lastSentKey || force)) {
         try {
           await sendRpcActivity(afkActivity);
@@ -696,7 +869,7 @@ async function tick(force = false) {
       if (tMode === 'elapsed') {
         activity.startTimestamp = customStartTime;
       } else if (tMode === 'countdown') {
-        const endMs = parseCountdownTarget(custom.countdownTarget);
+        const endMs = parseCountdownTarget(custom.countdownTarget, 'custom');
         if (endMs) activity.endTimestamp = endMs;
       }
 
@@ -737,15 +910,20 @@ async function tick(force = false) {
     // MODO SPOTIFY
     if (!spState.playing || !spState.title) {
       if (config.pauseWhenNotPlaying) {
-        currentActivity = null;
-        if (rpcReady && rpc && lastSentKey !== 'CLEARED') {
-          await rpc.clearActivity().catch(() => {});
-          lastSentKey = 'CLEARED';
+        if (!spotifyPausedAt) spotifyPausedAt = now;
+        const graceMs = Math.max(0, Number(config.pauseGraceSec) || 0) * 1000;
+        if (now - spotifyPausedAt >= graceMs) {
+          currentActivity = null;
+          if (rpcReady && rpc && lastSentKey !== 'CLEARED') {
+            await rpc.clearActivity().catch(() => {});
+            lastSentKey = 'CLEARED';
+          }
         }
       }
       broadcastState();
       return;
     }
+    spotifyPausedAt = 0;
 
     const detailsText = spState.currentLyric
       ? `${config.lyricPrefix ?? '🎤 '}${spState.currentLyric}`.slice(0, 128)
@@ -800,6 +978,175 @@ async function tick(force = false) {
     }
   } finally {
     tickInFlight = false;
+  }
+}
+
+async function uploadImageBuffer(buffer, mime, safeName, ext) {
+  const uploaders = [
+    {
+      name: 'catbox.moe',
+      run: async () => {
+        const form = new FormData();
+        form.append('reqtype', 'fileupload');
+        form.append('fileToUpload', new Blob([buffer], { type: mime }), safeName);
+        const r = await fetch('https://catbox.moe/user/api.php', {
+          method: 'POST',
+          headers: { 'User-Agent': 'XanyPresence/1.0' },
+          body: form,
+          signal: AbortSignal.timeout(20000),
+        });
+        const text = (await r.text()).trim();
+        if (!r.ok || !/^https?:\/\//i.test(text)) throw new Error(`HTTP ${r.status}`);
+        return text;
+      },
+    },
+    {
+      name: 'litterbox',
+      run: async () => {
+        const form = new FormData();
+        form.append('reqtype', 'fileupload');
+        form.append('time', '72h');
+        form.append('fileToUpload', new Blob([buffer], { type: mime }), safeName);
+        const r = await fetch('https://litterbox.catbox.moe/resources/internals/api.php', {
+          method: 'POST',
+          headers: { 'User-Agent': 'XanyPresence/1.0' },
+          body: form,
+          signal: AbortSignal.timeout(15000),
+        });
+        const text = (await r.text()).trim();
+        if (!r.ok || !/^https?:\/\//i.test(text)) throw new Error(`HTTP ${r.status}`);
+        return text;
+      },
+    },
+    {
+      name: 'put.icu',
+      run: async () => {
+        const r = await fetch('https://put.icu/upload/', {
+          method: 'PUT',
+          headers: { Accept: 'application/json', 'User-Agent': 'XanyPresence/1.0' },
+          body: buffer,
+          signal: AbortSignal.timeout(15000),
+        });
+        const json = await r.json().catch(() => null);
+        if (!r.ok || !json?.direct_url) throw new Error(`HTTP ${r.status}`);
+        return String(json.direct_url);
+      },
+    },
+    {
+      name: 'tmpfiles.org',
+      run: async () => {
+        const form = new FormData();
+        form.append('file', new Blob([buffer], { type: mime }), safeName);
+        const r = await fetch('https://tmpfiles.org/api/v1/upload', {
+          method: 'POST',
+          headers: { 'User-Agent': 'XanyPresence/1.0' },
+          body: form,
+          signal: AbortSignal.timeout(15000),
+        });
+        const json = await r.json().catch(() => null);
+        const rawUrl = json?.data?.url;
+        if (!r.ok || !rawUrl) throw new Error(`HTTP ${r.status}`);
+        return String(rawUrl).replace('https://tmpfiles.org/', 'https://tmpfiles.org/dl/');
+      },
+    },
+    ...(ext !== 'gif' ? [{
+      name: 'pixhost.to',
+      run: async () => {
+        const form = new FormData();
+        form.append('content_type', '0');
+        form.append('img', new Blob([buffer], { type: mime }), safeName);
+        const r = await fetch('https://api.pixhost.to/images', {
+          method: 'POST',
+          headers: { 'User-Agent': 'XanyPresence/1.0' },
+          body: form,
+          signal: AbortSignal.timeout(15000),
+        });
+        const json = await r.json().catch(() => null);
+        const th = json?.th_url;
+        if (!r.ok || !th) throw new Error(json?.error_msg || `HTTP ${r.status}`);
+        return String(th).replace(/^https:\/\/t(\d+)\.pixhost\.to\/thumbs\//, 'https://img$1.pixhost.to/images/');
+      },
+    }] : []),
+  ];
+
+  let uploadedUrl = '';
+  let usedHost = '';
+  const errors = [];
+  for (const up of uploaders) {
+    try {
+      const candidate = await up.run();
+      if (/^https?:\/\//i.test(candidate)) {
+        uploadedUrl = candidate;
+        usedHost = up.name;
+        break;
+      }
+    } catch (err) {
+      errors.push(`${up.name}: ${err?.message || 'error'}`);
+    }
+  }
+  if (!uploadedUrl) {
+    throw new Error(`No se pudo subir la imagen (${errors.join(', ')})`);
+  }
+  return { url: uploadedUrl, host: usedHost };
+}
+
+function runFfmpegAsync(args) {
+  return new Promise((resolveRun, rejectRun) => {
+    if (!resolvedFfmpegPath || !existsSync(resolvedFfmpegPath)) {
+      rejectRun(new Error('ffmpeg no está disponible en este entorno'));
+      return;
+    }
+    execFile(resolvedFfmpegPath, args, { windowsHide: true, maxBuffer: 8 * 1024 * 1024 }, (err) => {
+      if (err) rejectRun(err);
+      else resolveRun();
+    });
+  });
+}
+
+async function convertVideoToOptimizedGif(inputBuffer, extHint = 'mp4') {
+  const MAX_GIF_BYTES = Math.floor(7.9 * 1024 * 1024);
+  const stamp = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const inPath = resolve(tmpdir(), `xany_in_${stamp}.${extHint}`);
+  const outPath = resolve(tmpdir(), `xany_out_${stamp}.gif`);
+
+  const passes = [
+    { size: 256, fps: 30, colors: 256, bayer: 2 },
+    { size: 224, fps: 30, colors: 256, bayer: 3 },
+    { size: 200, fps: 24, colors: 256, bayer: 3 },
+    { size: 180, fps: 20, colors: 192, bayer: 3 },
+    { size: 160, fps: 15, colors: 128, bayer: 4 },
+    { size: 128, fps: 12, colors: 96, bayer: 4 },
+    { size: 128, fps: 10, colors: 64, bayer: 5, maxSec: 8 },
+  ];
+
+  try {
+    writeFileSync(inPath, inputBuffer);
+    let lastSize = 0;
+
+    for (const p of passes) {
+      const scaleFilter = `scale='if(gt(iw,ih),${p.size},-2)':'if(gt(iw,ih),-2,${p.size})':flags=lanczos`;
+      const vf = `fps=${p.fps},${scaleFilter},split[s0][s1];[s0]palettegen=max_colors=${p.colors}:stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=${p.bayer}:diff_mode=rectangle`;
+      const args = ['-y', '-i', inPath];
+      if (p.maxSec) args.push('-t', String(p.maxSec));
+      args.push('-vf', vf, '-loop', '0', outPath);
+
+      await runFfmpegAsync(args);
+      const st = statSync(outPath);
+      lastSize = st.size;
+      if (st.size <= MAX_GIF_BYTES) {
+        return {
+          buffer: readFileSync(outPath),
+          sizeBytes: st.size,
+          sizePx: p.size,
+          fps: p.fps,
+          colors: p.colors,
+        };
+      }
+    }
+    throw new Error(`El video es demasiado largo para ajustarse a 8 MB (${(lastSize / (1024 * 1024)).toFixed(1)} MB)`);
+  } finally {
+    try { unlinkSync(inPath); } catch {}
+    try { unlinkSync(outPath); } catch {}
   }
 }
 
@@ -904,104 +1251,59 @@ function startWebServer(listenPort = Number(config.port) || 3550) {
             const cleanBase = String(filename || 'image').replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40) || 'image';
             const safeName = `${cleanBase}.${ext}`;
 
-            const uploaders = [
-              {
-                name: 'pixhost.to',
-                run: async () => {
-                  const form = new FormData();
-                  form.append('content_type', '0');
-                  form.append('img', new Blob([buffer], { type: mime }), safeName);
-                  const r = await fetch('https://api.pixhost.to/images', {
-                    method: 'POST',
-                    headers: { 'User-Agent': 'XanyPresence/1.0' },
-                    body: form,
-                    signal: AbortSignal.timeout(12000),
-                  });
-                  const json = await r.json().catch(() => null);
-                  const th = json?.th_url;
-                  if (!r.ok || !th) throw new Error(json?.error_msg || `HTTP ${r.status}`);
-                  return String(th).replace(/^https:\/\/t(\d+)\.pixhost\.to\/thumbs\//, 'https://img$1.pixhost.to/images/');
-                },
-              },
-              {
-                name: 'put.icu',
-                run: async () => {
-                  const r = await fetch('https://put.icu/upload/', {
-                    method: 'PUT',
-                    headers: { Accept: 'application/json', 'User-Agent': 'XanyPresence/1.0' },
-                    body: buffer,
-                    signal: AbortSignal.timeout(12000),
-                  });
-                  const json = await r.json().catch(() => null);
-                  if (!r.ok || !json?.direct_url) throw new Error(`HTTP ${r.status}`);
-                  return String(json.direct_url);
-                },
-              },
-              {
-                name: 'litterbox',
-                run: async () => {
-                  const form = new FormData();
-                  form.append('reqtype', 'fileupload');
-                  form.append('time', '72h');
-                  form.append('fileToUpload', new Blob([buffer], { type: mime }), safeName);
-                  const r = await fetch('https://litterbox.catbox.moe/resources/internals/api.php', {
-                    method: 'POST',
-                    headers: { 'User-Agent': 'XanyPresence/1.0' },
-                    body: form,
-                    signal: AbortSignal.timeout(12000),
-                  });
-                  const text = (await r.text()).trim();
-                  if (!r.ok || !/^https?:\/\//i.test(text)) throw new Error(`HTTP ${r.status}`);
-                  return text;
-                },
-              },
-              {
-                name: 'tmpfiles.org',
-                run: async () => {
-                  const form = new FormData();
-                  form.append('file', new Blob([buffer], { type: mime }), safeName);
-                  const r = await fetch('https://tmpfiles.org/api/v1/upload', {
-                    method: 'POST',
-                    headers: { 'User-Agent': 'XanyPresence/1.0' },
-                    body: form,
-                    signal: AbortSignal.timeout(12000),
-                  });
-                  const json = await r.json().catch(() => null);
-                  const rawUrl = json?.data?.url;
-                  if (!r.ok || !rawUrl) throw new Error(`HTTP ${r.status}`);
-                  return String(rawUrl).replace('https://tmpfiles.org/', 'https://tmpfiles.org/dl/');
-                },
-              },
-            ];
-
-            let uploadedUrl = '';
-            let usedHost = '';
-            const errors = [];
-            for (const up of uploaders) {
-              try {
-                const candidate = await up.run();
-                if (/^https?:\/\//i.test(candidate)) {
-                  uploadedUrl = candidate;
-                  usedHost = up.name;
-                  break;
-                }
-              } catch (err) {
-                errors.push(`${up.name}: ${err?.message || 'error'}`);
-              }
-            }
-
-            if (!uploadedUrl) {
-              console.warn('[Upload] Fallaron todos los servidores:', errors.join(' | '));
-              res.writeHead(502, { 'Content-Type': 'application/json' });
-              res.end(JSON.stringify({ error: `No se pudo subir la imagen (${errors.join(', ')})` }));
-              return;
-            }
-
+            const { url: uploadedUrl, host: usedHost } = await uploadImageBuffer(buffer, mime, safeName, ext);
             res.writeHead(200, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ success: true, url: uploadedUrl, host: usedHost }));
           } catch (e) {
+            const msg = e?.message || 'Error al procesar la imagen';
+            res.writeHead(msg.startsWith('No se pudo subir') ? 502 : 400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: msg }));
+          }
+        });
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/upload-video') {
+        const chunks = [];
+        let totalLen = 0;
+        let tooLarge = false;
+        req.on('data', (chunk) => {
+          totalLen += chunk.length;
+          if (totalLen > 80 * 1024 * 1024) {
+            tooLarge = true;
+            req.destroy();
+            return;
+          }
+          chunks.push(chunk);
+        });
+        req.on('end', async () => {
+          if (tooLarge) {
+            res.writeHead(413, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'El video supera el máximo de entrada de 80 MB' }));
+            return;
+          }
+          try {
+            const rawFilename = String(req.headers['x-filename'] || 'video.mp4');
+            const extMatch = rawFilename.toLowerCase().match(/\.(mp4|webm|mov|mkv)$/);
+            const extHint = extMatch ? extMatch[1] : 'mp4';
+            const cleanBase = rawFilename.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40) || 'video';
+            const inputBuffer = Buffer.concat(chunks);
+            if (!inputBuffer.length) throw new Error('Archivo de video vacío');
+
+            const converted = await convertVideoToOptimizedGif(inputBuffer, extHint);
+            const { url: uploadedUrl, host: usedHost } = await uploadImageBuffer(converted.buffer, 'image/gif', `${cleanBase}.gif`, 'gif');
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({
+              success: true,
+              url: uploadedUrl,
+              host: usedHost,
+              sizeBytes: converted.sizeBytes,
+              sizePx: converted.sizePx,
+              fps: converted.fps,
+            }));
+          } catch (e) {
             res.writeHead(400, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: e?.message || 'Error al procesar la imagen' }));
+            res.end(JSON.stringify({ error: e?.message || 'Error al convertir video a GIF' }));
           }
         });
         return;
@@ -1038,6 +1340,142 @@ function startWebServer(listenPort = Number(config.port) || 3550) {
         return;
       }
 
+      if (req.method === 'POST' && url.pathname === '/api/preview/save') {
+        let body = '';
+        req.on('data', (chunk) => { body += chunk; });
+        req.on('end', () => {
+          try {
+            const data = JSON.parse(body || '{}');
+            saveConfigToFile({ previewProfile: data });
+            broadcastState(true);
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ success: true, config }));
+          } catch (e) {
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: e?.message || 'Error al guardar previsualización' }));
+          }
+        });
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/system/autostart') {
+        let body = '';
+        req.on('data', (chunk) => { body += chunk; });
+        req.on('end', () => {
+          try {
+            const data = JSON.parse(body || '{}');
+            const enabled = Boolean(data.openAtLogin);
+            saveConfigToFile({ openAtLogin: enabled });
+            globalThis.__xanyControls?.setOpenAtLogin?.(enabled);
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ success: true, openAtLogin: enabled }));
+          } catch (e) {
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: e?.message || 'Error al configurar inicio automático' }));
+          }
+        });
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/system/window-prefs') {
+        let body = '';
+        req.on('data', (chunk) => { body += chunk; });
+        req.on('end', () => {
+          try {
+            const data = JSON.parse(body || '{}');
+            const patch = {};
+            if (data.closeBehavior === 'minimize' || data.closeBehavior === 'quit') {
+              patch.closeBehavior = data.closeBehavior;
+            }
+            if (typeof data.alwaysOnTop === 'boolean') {
+              patch.alwaysOnTop = data.alwaysOnTop;
+              globalThis.__xanyControls?.setAlwaysOnTop?.(data.alwaysOnTop);
+            }
+            if (data.preferredDiscordTheme === 'ash' || data.preferredDiscordTheme === 'onyx') {
+              patch.preferredDiscordTheme = data.preferredDiscordTheme;
+            }
+            saveConfigToFile(patch);
+            broadcastState(true);
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ success: true, config }));
+          } catch (e) {
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: e?.message || 'Error al guardar preferencias' }));
+          }
+        });
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/system/open-data-dir') {
+        const ok = Boolean(globalThis.__xanyControls?.openDataDir?.());
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: ok }));
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/cache/clear') {
+        trackCache.clear();
+        appMetadataCache.clear();
+        void refreshAppMetadata(config.discordClientId);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true }));
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/config/reset') {
+        config = {
+          ...DEFAULT_CONFIG,
+          afk: { ...DEFAULT_CONFIG.afk },
+          previewProfile: { ...DEFAULT_CONFIG.previewProfile },
+          custom: { ...DEFAULT_CONFIG.custom },
+          presets: [],
+        };
+        writeFileSync(configPath, JSON.stringify(config, null, 2), 'utf8');
+        syncSmtcSourceFile();
+        globalThis.__xanyControls?.setOpenAtLogin?.(false);
+        globalThis.__xanyControls?.setAlwaysOnTop?.(false);
+        lastSentKey = '';
+        void connectRpc('');
+        broadcastState(true);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, config }));
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/config/restore') {
+        let body = '';
+        req.on('data', (chunk) => { body += chunk; });
+        req.on('end', () => {
+          try {
+            const raw = JSON.parse(body || '{}');
+            if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+              throw new Error('Archivo de respaldo inválido');
+            }
+            config = {
+              ...DEFAULT_CONFIG,
+              ...raw,
+              afk: { ...DEFAULT_CONFIG.afk, ...(raw.afk || {}) },
+              previewProfile: { ...DEFAULT_CONFIG.previewProfile, ...(raw.previewProfile || {}) },
+              custom: { ...DEFAULT_CONFIG.custom, ...(raw.custom || {}) },
+              presets: Array.isArray(raw.presets) ? raw.presets : [],
+            };
+            writeFileSync(configPath, JSON.stringify(config, null, 2), 'utf8');
+            syncSmtcSourceFile();
+            globalThis.__xanyControls?.setOpenAtLogin?.(Boolean(config.openAtLogin));
+            globalThis.__xanyControls?.setAlwaysOnTop?.(Boolean(config.alwaysOnTop));
+            lastSentKey = '';
+            void connectRpc(getDesiredClientId());
+            broadcastState(true);
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ success: true, config }));
+          } catch (e) {
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: e?.message || 'Error al restaurar respaldo' }));
+          }
+        });
+        return;
+      }
+
       if (req.method === 'GET' && url.pathname === '/api/diagnostics') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({
@@ -1055,19 +1493,20 @@ function startWebServer(listenPort = Number(config.port) || 3550) {
 
       if (req.method === 'POST' && url.pathname === '/api/discord/reconnect') {
         try {
-          if (rpc) {
-            try { await rpc.destroy(); } catch {}
-            rpc = null;
+          if (rpcReconnectTimer) {
+            clearTimeout(rpcReconnectTimer);
+            rpcReconnectTimer = null;
           }
           rpcReady = false;
           rpcConnecting = false;
-          lastSentKey = null;
-          connectDiscord();
-          setTimeout(() => { void tick(true); }, 1200);
+          lastSentKey = '';
+          await connectRpc(getDesiredClientId());
+          setTimeout(() => { void tick(true); }, 1000);
           broadcastState(true);
           res.writeHead(200, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ ok: true }));
+          res.end(JSON.stringify({ ok: true, connected: rpcReady }));
         } catch (e) {
+          rpcConnecting = false;
           res.writeHead(500, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ ok: false, error: e?.message || 'Error al reconectar' }));
         }
@@ -1109,30 +1548,83 @@ function startWebServer(listenPort = Number(config.port) || 3550) {
               const preset = {
                 id: data.id || String(Date.now()),
                 name,
+                discordClientId: String(data.discordClientId || '').trim(),
                 mode: config.mode,
                 activityType: config.activityType,
                 statusDisplayType: config.statusDisplayType,
                 mediaSource: config.mediaSource,
+                lyricPrefix: config.lyricPrefix,
+                trackPrefix: config.trackPrefix,
+                noLyricFallback: config.noLyricFallback,
+                showProgressBar: config.showProgressBar,
+                pauseWhenNotPlaying: config.pauseWhenNotPlaying,
+                buttons: [...(config.buttons || [])],
                 custom: { ...(config.custom || {}) },
               };
               const idx = list.findIndex((p) => p.id === preset.id || p.name.toLowerCase() === name.toLowerCase());
-              if (idx >= 0) list[idx] = preset;
-              else list.push(preset);
+              if (idx >= 0) {
+                preset.id = list[idx].id;
+                if (data.discordClientId === undefined && list[idx].discordClientId) {
+                  preset.discordClientId = list[idx].discordClientId;
+                }
+                list[idx] = preset;
+              } else {
+                list.push(preset);
+              }
+              saveConfigToFile({ presets: list, activePresetId: preset.id });
+              const desiredId = getDesiredClientId();
+              if (desiredId && desiredId !== activeRpcClientId) {
+                lastSentKey = '';
+                void connectRpc(desiredId);
+              } else {
+                void refreshAppMetadata(config.discordClientId);
+              }
+            } else if (action === 'rename') {
+              const name = String(data.name || '').trim().slice(0, 32);
+              if (!name) throw new Error('Escribe un nombre para el perfil');
+              const idx = list.findIndex((p) => p.id === data.id);
+              if (idx < 0) throw new Error('Perfil no encontrado');
+              list[idx] = { ...list[idx], name };
               saveConfigToFile({ presets: list });
             } else if (action === 'apply') {
               const found = list.find((p) => p.id === data.id);
               if (!found) throw new Error('Perfil no encontrado');
               saveConfigToFile({
+                activePresetId: found.id,
+                discordClientId: found.discordClientId || config.discordClientId,
                 mode: found.mode || 'custom',
                 activityType: found.activityType ?? 0,
                 statusDisplayType: found.statusDisplayType ?? 0,
                 mediaSource: found.mediaSource || 'all',
-                custom: { ...(found.custom || {}) },
+                lyricPrefix: found.lyricPrefix ?? DEFAULT_CONFIG.lyricPrefix,
+                trackPrefix: found.trackPrefix ?? DEFAULT_CONFIG.trackPrefix,
+                noLyricFallback: found.noLyricFallback ?? '',
+                showProgressBar: found.showProgressBar !== false,
+                pauseWhenNotPlaying: found.pauseWhenNotPlaying !== false,
+                buttons: [...(found.buttons || [])],
+                custom: { ...DEFAULT_CONFIG.custom, ...(found.custom || {}) },
               });
               lastSentKey = '';
-              void tick(true);
+              const desiredId = getDesiredClientId();
+              if (desiredId && desiredId !== activeRpcClientId) {
+                void connectRpc(desiredId);
+              } else {
+                void refreshAppMetadata(config.discordClientId);
+                void tick(true);
+              }
             } else if (action === 'delete') {
-              saveConfigToFile({ presets: list.filter((p) => p.id !== data.id) });
+              const nextPresets = list.filter((p) => p.id !== data.id);
+              saveConfigToFile({
+                presets: nextPresets,
+                activePresetId: config.activePresetId === data.id ? '' : config.activePresetId,
+              });
+              const desiredId = getDesiredClientId();
+              if (desiredId && desiredId !== activeRpcClientId) {
+                lastSentKey = '';
+                void connectRpc(desiredId);
+              } else {
+                void refreshAppMetadata(config.discordClientId);
+              }
             }
 
             broadcastState(true);
@@ -1168,16 +1660,45 @@ function startWebServer(listenPort = Number(config.port) || 3550) {
               }
             }
             const oldClientId = config.discordClientId;
+            const oldAfkClientId = config.afk?.discordClientId || '';
             saveConfigToFile(data);
+
+            // Sync changes into the active preset (excluding AFK)
+            if (config.activePresetId && Array.isArray(config.presets)) {
+              const pIdx = config.presets.findIndex((p) => p.id === config.activePresetId);
+              if (pIdx >= 0) {
+                const updatedPresets = [...config.presets];
+                updatedPresets[pIdx] = {
+                  ...updatedPresets[pIdx],
+                  discordClientId: config.discordClientId,
+                  mode: config.mode,
+                  activityType: config.activityType,
+                  statusDisplayType: config.statusDisplayType,
+                  mediaSource: config.mediaSource,
+                  lyricPrefix: config.lyricPrefix,
+                  trackPrefix: config.trackPrefix,
+                  noLyricFallback: config.noLyricFallback,
+                  showProgressBar: config.showProgressBar,
+                  pauseWhenNotPlaying: config.pauseWhenNotPlaying,
+                  buttons: [...(config.buttons || [])],
+                  custom: { ...(config.custom || {}) },
+                };
+                saveConfigToFile({ presets: updatedPresets });
+              }
+            }
 
             if (typeof data.openAtLogin === 'boolean') {
               globalThis.__xanyControls?.setOpenAtLogin?.(data.openAtLogin);
             }
 
-            if (data.discordClientId && data.discordClientId !== oldClientId) {
+            const desiredId = getDesiredClientId();
+            if ((data.discordClientId && data.discordClientId !== oldClientId) || (desiredId && desiredId !== activeRpcClientId)) {
               console.log('🔄 Discord Client ID actualizado. Reconectando RPC...');
-              void connectRpc();
+              void connectRpc(desiredId);
             } else {
+              if ((config.afk?.discordClientId || '') !== oldAfkClientId) {
+                void refreshAppMetadata(config.discordClientId);
+              }
               lastSentKey = '';
               void tick(true);
             }
@@ -1198,6 +1719,7 @@ function startWebServer(listenPort = Number(config.port) || 3550) {
     });
 
     server.listen(listenPort, () => {
+      activeHttpServer = server;
       globalThis.__xanyPort = listenPort;
       const webUrl = `http://localhost:${listenPort}`;
       console.log(`🌟 XanyPresence corriendo en: ${webUrl}`);
@@ -1222,19 +1744,36 @@ function startWebServer(listenPort = Number(config.port) || 3550) {
 
 globalThis.__xanyControls = {
   isEnabled: () => config.enabled !== false,
+  getOpenAtLogin: () => Boolean(config.openAtLogin),
+  getCloseBehavior: () => config.closeBehavior || 'minimize',
+  getAlwaysOnTop: () => Boolean(config.alwaysOnTop),
   getPresets: () => config.presets || [],
   applyPreset: (id) => {
     const found = (config.presets || []).find((p) => p.id === id);
     if (!found) return;
     saveConfigToFile({
+      activePresetId: found.id,
+      discordClientId: found.discordClientId || config.discordClientId,
       mode: found.mode || 'custom',
       activityType: found.activityType ?? 0,
       statusDisplayType: found.statusDisplayType ?? 0,
       mediaSource: found.mediaSource || 'all',
-      custom: { ...(found.custom || {}) },
+      lyricPrefix: found.lyricPrefix ?? DEFAULT_CONFIG.lyricPrefix,
+      trackPrefix: found.trackPrefix ?? DEFAULT_CONFIG.trackPrefix,
+      noLyricFallback: found.noLyricFallback ?? '',
+      showProgressBar: found.showProgressBar !== false,
+      pauseWhenNotPlaying: found.pauseWhenNotPlaying !== false,
+      buttons: [...(found.buttons || [])],
+      custom: { ...DEFAULT_CONFIG.custom, ...(found.custom || {}) },
     });
     lastSentKey = '';
-    void tick(true);
+    const desiredId = getDesiredClientId();
+    if (desiredId && desiredId !== activeRpcClientId) {
+      void connectRpc(desiredId);
+    } else {
+      void refreshAppMetadata(config.discordClientId);
+      void tick(true);
+    }
     broadcastState(true);
   },
   toggleEnabled: () => {
@@ -1245,6 +1784,49 @@ globalThis.__xanyControls = {
     broadcastState(true);
     return config.enabled;
   },
+  shutdown: () => {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+
+    if (tickTimer) {
+      clearInterval(tickTimer);
+      tickTimer = null;
+    }
+    if (smtcRestartTimer) {
+      clearTimeout(smtcRestartTimer);
+      smtcRestartTimer = null;
+    }
+    if (rpcReconnectTimer) {
+      clearTimeout(rpcReconnectTimer);
+      rpcReconnectTimer = null;
+    }
+    if (smtcDaemon) {
+      try {
+        smtcDaemon.kill('SIGKILL');
+      } catch {}
+      smtcDaemon = null;
+    }
+    if (rpc) {
+      try {
+        void rpc.destroy();
+      } catch {}
+      rpc = null;
+      rpcReady = false;
+    }
+    for (const client of sseClients) {
+      try {
+        client.end();
+      } catch {}
+    }
+    sseClients.clear();
+    if (activeHttpServer) {
+      try {
+        activeHttpServer.closeAllConnections?.();
+        activeHttpServer.close();
+      } catch {}
+      activeHttpServer = null;
+    }
+  },
 };
 
 // Iniciar procesos
@@ -1252,4 +1834,4 @@ startSmtcDaemon();
 globalThis.__xanyReady = startWebServer();
 void connectRpc();
 void refreshAppMetadata(config.discordClientId);
-setInterval(() => void tick(), 650);
+tickTimer = setInterval(() => void tick(), 650);

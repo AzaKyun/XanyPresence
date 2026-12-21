@@ -43,22 +43,26 @@
     header {
       background: #000000;
       border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-      padding: 10px 18px 10px 24px;
+      padding: 10px 14px 10px 20px;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 10px;
+      flex-wrap: nowrap;
       position: sticky;
       top: 0;
       z-index: 30;
       -webkit-app-region: drag;
     }
-    .brand, .header-actions { -webkit-app-region: no-drag; }
+    .brand, .header-actions, .win-controls { -webkit-app-region: no-drag; }
+    .brand { flex-shrink: 0; }
 
     .win-controls {
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      margin-left: 8px;
+      flex-shrink: 0;
+      margin-left: 4px;
       padding-left: 10px;
       border-left: 1px solid rgba(255, 255, 255, 0.12);
     }
@@ -98,24 +102,53 @@
     }
     .diag-pill strong { color: var(--text); font-weight: 600; }
 
-    .chips-row {
-      display: flex;
-      flex-wrap: wrap;
+    .var-picker {
+      position: relative;
+      display: inline-block;
+      margin-top: 8px;
+    }
+    .var-toggle-btn {
+      background: rgba(88, 101, 242, 0.14);
+      border: 1px solid rgba(88, 101, 242, 0.32);
+      color: #c9cdfb;
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
       gap: 5px;
+      transition: all 0.12s;
+    }
+    .var-toggle-btn:hover { background: rgba(88, 101, 242, 0.28); color: #fff; }
+    .var-dropdown {
+      display: none;
       margin-top: 6px;
+      padding: 8px;
+      background: #16181f;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 9px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      flex-wrap: wrap;
+      gap: 6px;
+      z-index: 15;
+    }
+    .var-picker.open .var-dropdown {
+      display: flex;
     }
     .var-chip {
       background: rgba(88, 101, 242, 0.14);
       border: 1px solid rgba(88, 101, 242, 0.3);
       color: #c9cdfb;
       border-radius: 6px;
-      padding: 2px 7px;
+      padding: 3px 8px;
       font-size: 11px;
       font-family: 'JetBrains Mono', monospace;
       cursor: pointer;
       transition: all 0.12s;
     }
-    .var-chip:hover { background: rgba(88, 101, 242, 0.3); color: #fff; }
+    .var-chip:hover { background: rgba(88, 101, 242, 0.32); color: #fff; }
 
     .presets-bar {
       display: flex;
@@ -228,8 +261,15 @@
     .header-actions {
       display: flex;
       align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+      flex-wrap: nowrap;
+      flex: 1;
+      min-width: 0;
+    }
+    .header-actions > * {
+      flex-shrink: 0;
+      white-space: nowrap;
     }
 
     .status-badge {
@@ -334,7 +374,7 @@
       align-items: center;
       gap: 8px;
     }
-    .card-body { padding: 18px; }
+    .card-body { padding: 20px 22px; }
 
     /* Tabs */
     .tabs-bar {
@@ -370,22 +410,22 @@
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
     }
 
-    .form-group { margin-bottom: 14px; }
+    .form-group { margin-bottom: 18px; }
     .form-group label {
       display: block;
       font-size: 11px;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.45px;
+      letter-spacing: 0.5px;
       color: var(--text-muted);
-      margin-bottom: 6px;
+      margin-bottom: 8px;
     }
     .form-group small {
       display: block;
       font-size: 11.5px;
       color: var(--text-muted);
-      margin-top: 5px;
-      line-height: 1.4;
+      margin-top: 6px;
+      line-height: 1.45;
     }
     .form-control {
       width: 100%;
@@ -404,7 +444,7 @@
     .grid-2 {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 12px;
+      gap: 16px;
     }
     @media (max-width: 600px) {
       .grid-2 { grid-template-columns: 1fr; }
@@ -616,7 +656,109 @@
       background-size: cover;
       background-position: center;
       position: relative;
+      cursor: pointer;
     }
+    .dc-banner-edit-hint {
+      position: absolute;
+      left: 10px;
+      top: 10px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.62);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      opacity: 0;
+      transition: opacity 0.15s;
+      pointer-events: none;
+      backdrop-filter: blur(4px);
+    }
+    .dc-banner:hover .dc-banner-edit-hint { opacity: 1; }
+    .dc-popout.nitro-active {
+      padding: 0;
+      border-radius: 10px;
+      border: 4px solid transparent;
+    }
+    .dc-popout.nitro-active .dc-banner {
+      border-radius: 6px 6px 0 0;
+    }
+    .dc-popout.nitro-active .dc-avatar-wrap {
+      top: 61px;
+      left: 16px;
+    }
+    .dc-thought-bubble {
+      position: absolute;
+      top: 108px;
+      left: 106px;
+      max-width: 174px;
+      background: var(--dc-bubble-bg, var(--dc-card-bg));
+      color: var(--dc-text-primary);
+      border: 1px solid var(--dc-card-border);
+      border-radius: 14px;
+      padding: 6px 10px;
+      font-size: 11.5px;
+      line-height: 1.25;
+      white-space: normal;
+      word-break: break-word;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.22);
+      z-index: 3;
+      cursor: pointer;
+    }
+    .dc-thought-bubble::before,
+    .dc-thought-bubble::after {
+      content: '';
+      position: absolute;
+      background: var(--dc-bubble-bg, var(--dc-card-bg));
+      border-radius: 50%;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.18);
+    }
+    .dc-thought-bubble::before {
+      width: 10px;
+      height: 10px;
+      left: -10px;
+      top: 10px;
+    }
+    .dc-thought-bubble::after {
+      width: 6px;
+      height: 6px;
+      left: -16px;
+      top: 18px;
+    }
+    .dc-badges-pill { cursor: pointer; transition: transform 0.12s, filter 0.12s; }
+    .dc-badges-pill:hover { transform: scale(1.04); filter: brightness(1.08); }
+    .dc-edit-profile-btn {
+      width: 100%;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: none;
+      background: rgba(0, 0, 0, 0.35);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s;
+    }
+    .dc-edit-profile-btn:hover { background: rgba(0, 0, 0, 0.5); }
+    .badge-opt-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: rgba(255,255,255,0.02);
+      cursor: pointer;
+      font-size: 12.5px;
+    }
+    .badge-opt-item:hover { border-color: var(--accent); }
     .dc-banner-actions {
       position: absolute;
       top: 10px;
@@ -649,8 +791,8 @@
       width: 80px;
       height: 80px;
       border-radius: 50%;
-      border: 6px solid var(--dc-popout-bg);
-      background: var(--dc-popout-bg);
+      border: 6px solid var(--dc-avatar-ring-color, var(--dc-popout-bg));
+      background: var(--dc-avatar-ring-color, var(--dc-popout-bg));
       overflow: hidden;
       display: flex;
       align-items: center;
@@ -670,7 +812,7 @@
       height: 16px;
       border-radius: 50%;
       background: #43a25a;
-      border: 4px solid var(--dc-popout-bg);
+      border: 4px solid var(--dc-avatar-ring-color, var(--dc-popout-bg));
       box-sizing: content-box;
     }
     .dc-status-badge.idle {
@@ -678,24 +820,6 @@
     }
     .dc-status-badge.dnd {
       background: #d83a42;
-    }
-
-    /* Thought Bubble Custom Status */
-    .dc-thought-bubble {
-      position: absolute;
-      top: 82px;
-      left: 104px;
-      max-width: 180px;
-      background: var(--dc-card-bg);
-      border: 1px solid var(--dc-card-border);
-      border-radius: 12px;
-      padding: 5px 10px;
-      font-size: 12px;
-      color: var(--dc-text-secondary);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
     }
 
     /* Identity Block */
@@ -729,11 +853,11 @@
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      background: rgba(255, 255, 255, 0.06);
+      background: var(--dc-badges-bg, rgba(255, 255, 255, 0.06));
       border: 1px solid rgba(255, 255, 255, 0.05);
       border-radius: 6px;
-      padding: 2px 5px;
-      height: 20px;
+      padding: 3px 6px;
+      height: 22px;
     }
     .dc-badge-svg {
       width: 14px;
@@ -802,7 +926,7 @@
       height: 60px;
       border-radius: 8px;
       overflow: hidden;
-      background: #1b1c20;
+      background: transparent;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -1207,24 +1331,20 @@
       </a>
       <button type="button" class="btn btn-secondary btn-sm" id="updateBtn" onclick="handleUpdateClick()" title="Buscar actualizaciones">🔄 Actualizar</button>
       <button type="button" class="btn btn-secondary btn-sm" onclick="openOnboardingGuide()" title="Guía / Cambiar Client ID">❓ Guía</button>
-      <button type="button" class="btn btn-secondary btn-sm" id="gearSettingsBtn" onclick="switchMode(currentMode === 'settings' ? 'spotify' : 'settings', true)" title="Perfil y Ajustes de la App">⚙️</button>
       <div class="dirty-pill" id="dirtyBadge">● Cambios sin aplicar</div>
-      <div class="status-badge" id="discordStatus" style="max-width: 185px; overflow: hidden;">
-        <span class="dot" id="discordDot"></span>
-        <span id="discordText" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Conectando...</span>
-      </div>
-      <button type="button" class="btn btn-secondary btn-sm" id="reconnectDiscordBtn" onclick="reconnectDiscord()" title="Reconectar con Discord sin reiniciar">🔌</button>
-      <button type="button" class="btn btn-secondary btn-sm" onclick="openDiagnostics()" title="Diagnóstico rápido de conexión">🩺</button>
+      <button type="button" class="btn btn-sm" id="reconnectDiscordBtn" onclick="reconnectDiscord()" title="Reconectar con Discord sin reiniciar" style="background: rgba(88, 101, 242, 0.22); border: 1px solid rgba(88, 101, 242, 0.55); color: #dce0ff;">🔌 Reconectar</button>
+      <button type="button" class="btn btn-sm" id="diagnosticsBtn" onclick="openDiagnostics()" title="Diagnóstico rápido de conexión" style="background: rgba(240, 178, 50, 0.16); border: 1px solid rgba(240, 178, 50, 0.5); color: #ffd982;">📡 Diagnóstico</button>
       <button class="btn btn-success" id="saveBtn" onclick="saveConfig()">💾 Guardar y Aplicar</button>
-      <div class="win-controls" id="winControls" style="display: none;">
-        <button type="button" class="win-btn" onclick="window.xanyWindow?.minimize()" title="Minimizar">—</button>
-        <button type="button" class="win-btn" onclick="window.xanyWindow?.maximize()" title="Maximizar">□</button>
-        <button type="button" class="win-btn close" onclick="window.xanyWindow?.close()" title="Ocultar a la bandeja">✕</button>
-      </div>
+      <button type="button" class="btn btn-secondary btn-sm" id="gearSettingsBtn" onclick="toggleSettingsView()" title="Ajustes de la App">⚙️</button>
+    </div>
+    <div class="win-controls" id="winControls" style="display: none;">
+      <button type="button" class="win-btn" onclick="window.xanyWindow?.minimize()" title="Minimizar">—</button>
+      <button type="button" class="win-btn" onclick="window.xanyWindow?.maximize()" title="Maximizar">□</button>
+      <button type="button" class="win-btn close" onclick="window.xanyWindow?.close()" title="Ocultar a la bandeja">✕</button>
     </div>
   </header>
 
-  <main>
+  <main id="mainWorkspaceView">
     <!-- Left Column: Editor -->
     <div class="editor-column">
       <div class="diag-bar">
@@ -1234,14 +1354,6 @@
       </div>
       <div class="info-callout" style="margin-bottom: 14px;">
         💡 <strong>¿No se ve en tu perfil?</strong> Revisa en Discord → <strong>Ajustes (⚙️) → Privacidad de actividad</strong> que esté activado <em>"Compartir tu actividad detectada con otros"</em>.
-      </div>
-
-      <div class="presets-bar" id="presetsBar">
-        <span style="font-size: 11.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Perfiles:</span>
-        <div id="presetsList" style="display: flex; flex-wrap: wrap; gap: 6px; flex: 1;"></div>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="saveCurrentAsPreset()">+ Guardar perfil</button>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="exportPresetJson()" title="Copiar configuración">📤 Exportar</button>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="importPresetJson()" title="Pegar configuración">📥 Importar</button>
       </div>
 
       <div class="switch-row">
@@ -1255,11 +1367,27 @@
         </label>
       </div>
 
+      <div class="presets-bar" id="presetsBar">
+        <span style="font-size: 11.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Perfiles:</span>
+        <select class="form-control" id="presetSelector" onchange="onPresetSelectChange()" style="flex: 1; min-width: 150px; max-width: 240px; padding: 6px 10px; font-size: 12.5px;"></select>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="newBlankProfile()" title="Limpiar el editor para crear un perfil desde cero">✨ Nuevo perfil</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="saveCurrentAsPreset()" title="Guardar la configuración actual como perfil">+ Guardar perfil</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="renamePresetBtn" onclick="renameActivePreset()" title="Renombrar perfil seleccionado" style="display: none;">✏️</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="deletePresetBtn" onclick="deleteActivePreset()" title="Eliminar perfil seleccionado" style="display: none;">🗑️</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="exportPresetJson()" title="Copiar configuración">📤 Exportar</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="importPresetJson()" title="Pegar configuración">📥 Importar</button>
+      </div>
+
       <div class="card">
         <div class="card-header">
           <h2>Modo de Presencia</h2>
         </div>
         <div class="card-body">
+          <div class="form-group" style="margin-bottom: 14px;">
+            <label>ID de App de Discord (Client ID)</label>
+            <input type="text" class="form-control" id="discordClientId" placeholder="ID numérico de 18 o 19 dígitos (ej: 1234567890123456789)" oninput="onEditorInput()">
+            <small>Define el nombre e icono principal de tu tarjeta desde el <a href="https://discord.com/developers/applications" target="_blank" style="color: #8b96ff;">Discord Developer Portal</a>. Cada perfil puede usar el suyo.</small>
+          </div>
           <div class="grid-2" style="margin-bottom: 14px;">
             <div class="form-group" style="margin-bottom: 0;">
               <label>Tipo de actividad (Encabezado)</label>
@@ -1268,6 +1396,7 @@
                 <option value="2">🎧 Escuchando</option>
                 <option value="3">📺 Viendo</option>
                 <option value="5">🏆 Compitiendo</option>
+                <option value="-1">🤖 Automático (Juego → Música)</option>
               </select>
             </div>
             <div class="form-group" style="margin-bottom: 0;">
@@ -1358,25 +1487,40 @@
             <div class="form-group">
               <label>Línea 1 (Detalles)</label>
               <input type="text" class="form-control" id="customDetails" maxlength="128" placeholder="ej: Programando en XanyBoard" oninput="onEditorInput()">
-              <div class="chips-row">
-                <button type="button" class="var-chip" onclick="insertVar('customDetails', '{cancion}')">+ {cancion}</button>
-                <button type="button" class="var-chip" onclick="insertVar('customDetails', '{letra}')">+ {letra}</button>
-                <button type="button" class="var-chip" onclick="insertVar('customDetails', '{artista}')">+ {artista}</button>
-                <button type="button" class="var-chip" onclick="insertVar('customDetails', '{hora}')">+ {hora}</button>
-                <button type="button" class="var-chip" onclick="insertVar('customDetails', '{ventana}')">+ {ventana}</button>
+              <div class="var-picker">
+                <button type="button" class="var-toggle-btn" onclick="toggleVarPicker(this)">⚡ Variables ▾</button>
+                <div class="var-dropdown">
+                  <button type="button" class="var-chip" onclick="insertVar('customDetails', '{auto}')" title="Juego si estás jugando; si no, canción actual">+ {auto}</button>
+                  <button type="button" class="var-chip" onclick="insertVar('customDetails', '{auto_emoji}')" title="Igual que {auto} pero con emoji 🎮 / 🎵">+ {auto_emoji}</button>
+                  <button type="button" class="var-chip" onclick="insertVar('customDetails', '{cancion}')">+ {cancion}</button>
+                  <button type="button" class="var-chip" onclick="insertVar('customDetails', '{letra}')">+ {letra}</button>
+                  <button type="button" class="var-chip" onclick="insertVar('customDetails', '{artista}')">+ {artista}</button>
+                  <button type="button" class="var-chip" onclick="insertVar('customDetails', '{album}')">+ {album}</button>
+                  <button type="button" class="var-chip" onclick="insertVar('customDetails', '{hora}')">+ {hora}</button>
+                  <button type="button" class="var-chip" onclick="insertVar('customDetails', '{fecha}')">+ {fecha}</button>
+                  <button type="button" class="var-chip" onclick="insertVar('customDetails', '{ventana}')">+ {ventana}</button>
+                  <button type="button" class="var-chip" onclick="insertVar('customDetails', '{juego}')">+ {juego}</button>
+                </div>
               </div>
             </div>
 
             <div class="form-group">
               <label>Línea 2 (Estado)</label>
               <input type="text" class="form-control" id="customState" maxlength="128" placeholder="ej: Comunidad Gaming & Tienda" oninput="onEditorInput()">
-              <div class="chips-row">
-                <button type="button" class="var-chip" onclick="insertVar('customState', '{letra}')">+ {letra}</button>
-                <button type="button" class="var-chip" onclick="insertVar('customState', '{cancion}')">+ {cancion}</button>
-                <button type="button" class="var-chip" onclick="insertVar('customState', '{artista}')">+ {artista}</button>
-                <button type="button" class="var-chip" onclick="insertVar('customState', '{album}')">+ {album}</button>
-                <button type="button" class="var-chip" onclick="insertVar('customState', '{hora}')">+ {hora}</button>
-                <button type="button" class="var-chip" onclick="insertVar('customState', '{ventana}')">+ {ventana}</button>
+              <div class="var-picker">
+                <button type="button" class="var-toggle-btn" onclick="toggleVarPicker(this)">⚡ Variables ▾</button>
+                <div class="var-dropdown">
+                  <button type="button" class="var-chip" onclick="insertVar('customState', '{auto}')" title="Juego si estás jugando; si no, canción actual">+ {auto}</button>
+                  <button type="button" class="var-chip" onclick="insertVar('customState', '{auto_emoji}')" title="Igual que {auto} pero con emoji 🎮 / 🎵">+ {auto_emoji}</button>
+                  <button type="button" class="var-chip" onclick="insertVar('customState', '{letra}')">+ {letra}</button>
+                  <button type="button" class="var-chip" onclick="insertVar('customState', '{cancion}')">+ {cancion}</button>
+                  <button type="button" class="var-chip" onclick="insertVar('customState', '{artista}')">+ {artista}</button>
+                  <button type="button" class="var-chip" onclick="insertVar('customState', '{album}')">+ {album}</button>
+                  <button type="button" class="var-chip" onclick="insertVar('customState', '{hora}')">+ {hora}</button>
+                  <button type="button" class="var-chip" onclick="insertVar('customState', '{fecha}')">+ {fecha}</button>
+                  <button type="button" class="var-chip" onclick="insertVar('customState', '{ventana}')">+ {ventana}</button>
+                  <button type="button" class="var-chip" onclick="insertVar('customState', '{juego}')">+ {juego}</button>
+                </div>
               </div>
             </div>
 
@@ -1393,14 +1537,29 @@
                   <input type="text" class="form-control" id="customLargeImg" placeholder="https://... (o varias separadas por coma)" oninput="onEditorInput()">
                   <button type="button" class="btn btn-secondary btn-sm" onclick="triggerImageUpload('customLargeImg', this, false)" title="Subir imagen desde tu PC">📁 Subir</button>
                   <button type="button" class="btn btn-secondary btn-sm" onclick="triggerImageUpload('customLargeImg', this, true)" title="Cargar un .GIF desde tu PC">📁 GIF</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="triggerVideoUpload('customLargeImg', this)" title="Convertir video MP4 a GIF optimizado (máx 8 MB)">🎬 MP4</button>
                 </div>
-                <div class="chips-row">
-                  <button type="button" class="var-chip" onclick="document.getElementById('customLargeImg').value='{portada}';onEditorInput()">Usar {portada} del álbum</button>
+                <div class="var-picker">
+                  <button type="button" class="var-toggle-btn" onclick="toggleVarPicker(this)">⚡ Variables ▾</button>
+                  <div class="var-dropdown">
+                    <button type="button" class="var-chip" onclick="document.getElementById('customLargeImg').value='{portada}';closeAllVarPickers();onEditorInput()">+ {portada} del álbum</button>
+                  </div>
                 </div>
               </div>
               <div class="form-group">
                 <label>Tooltip Imagen Grande</label>
                 <input type="text" class="form-control" id="customLargeText" maxlength="128" placeholder="Texto al pasar el mouse" oninput="onEditorInput()">
+                <div class="var-picker">
+                  <button type="button" class="var-toggle-btn" onclick="toggleVarPicker(this)">⚡ Variables ▾</button>
+                  <div class="var-dropdown">
+                    <button type="button" class="var-chip" onclick="insertVar('customLargeText', '{cancion}')">+ {cancion}</button>
+                    <button type="button" class="var-chip" onclick="insertVar('customLargeText', '{artista}')">+ {artista}</button>
+                    <button type="button" class="var-chip" onclick="insertVar('customLargeText', '{album}')">+ {album}</button>
+                    <button type="button" class="var-chip" onclick="insertVar('customLargeText', '{hora}')">+ {hora}</button>
+                    <button type="button" class="var-chip" onclick="insertVar('customLargeText', '{ventana}')">+ {ventana}</button>
+                    <button type="button" class="var-chip" onclick="insertVar('customLargeText', '{juego}')">+ {juego}</button>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -1411,76 +1570,27 @@
                   <input type="text" class="form-control" id="customSmallImg" placeholder="https://... (o varias separadas por coma)" oninput="onEditorInput()">
                   <button type="button" class="btn btn-secondary btn-sm" onclick="triggerImageUpload('customSmallImg', this, false)" title="Subir imagen desde tu PC">📁 Subir</button>
                   <button type="button" class="btn btn-secondary btn-sm" onclick="triggerImageUpload('customSmallImg', this, true)" title="Cargar un .GIF desde tu PC">📁 GIF</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="triggerVideoUpload('customSmallImg', this)" title="Convertir video MP4 a GIF optimizado (máx 8 MB)">🎬 MP4</button>
                 </div>
               </div>
               <div class="form-group">
                 <label>Tooltip Imagen Pequeña</label>
                 <input type="text" class="form-control" id="customSmallText" maxlength="128" placeholder="Texto al pasar el mouse" oninput="onEditorInput()">
+                <div class="var-picker">
+                  <button type="button" class="var-toggle-btn" onclick="toggleVarPicker(this)">⚡ Variables ▾</button>
+                  <div class="var-dropdown">
+                    <button type="button" class="var-chip" onclick="insertVar('customSmallText', '{cancion}')">+ {cancion}</button>
+                    <button type="button" class="var-chip" onclick="insertVar('customSmallText', '{artista}')">+ {artista}</button>
+                    <button type="button" class="var-chip" onclick="insertVar('customSmallText', '{album}')">+ {album}</button>
+                    <button type="button" class="var-chip" onclick="insertVar('customSmallText', '{hora}')">+ {hora}</button>
+                    <button type="button" class="var-chip" onclick="insertVar('customSmallText', '{ventana}')">+ {ventana}</button>
+                    <button type="button" class="var-chip" onclick="insertVar('customSmallText', '{juego}')">+ {juego}</button>
+                  </div>
+                </div>
               </div>
             </div>
             <input type="file" id="rpcImageFileInput" accept="image/*" style="display: none;" onchange="handleImageFileSelected(event)">
-
-            <details style="margin: 10px 0 14px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.02);">
-              <summary style="cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text);">⚙️ Opciones avanzadas (Reloj, Grupo/Party, Auto-AFK y Rotación)</summary>
-              <div style="margin-top: 12px;">
-            <div class="grid-2">
-              <div class="form-group">
-                <label>Modo de reloj</label>
-                <div style="display: flex; gap: 6px;">
-                  <select class="form-control" id="customTimerMode" onchange="onEditorInput()">
-                    <option value="elapsed">⏱️ Transcurrido (0:00 →)</option>
-                    <option value="countdown">⏳ Cuenta regresiva</option>
-                    <option value="none">🚫 Oculto</option>
-                  </select>
-                  <button type="button" class="btn btn-secondary btn-sm" onclick="resetCustomTimer()" title="Reiniciar reloj a 0:00">↺</button>
-                </div>
-              </div>
-              <div class="form-group">
-                <label>Hora objetivo (si es regresiva)</label>
-                <input type="text" class="form-control" id="customCountdownTarget" placeholder="Ej: 22:30" oninput="onEditorInput()">
-              </div>
-            </div>
-
-            <div class="grid-2">
-              <div class="form-group">
-                <label>Grupo / Party (Opcional)</label>
-                <div style="display: flex; gap: 6px;">
-                  <input type="number" class="form-control" id="customPartySize" min="0" max="99" placeholder="Actual (ej: 1)" oninput="onEditorInput()">
-                  <input type="number" class="form-control" id="customPartyMax" min="0" max="99" placeholder="Máx (ej: 5)" oninput="onEditorInput()">
-                </div>
-              </div>
-              <div class="form-group">
-                <label>Auto-AFK al ausentarse</label>
-                <div style="display: flex; gap: 6px; align-items: center;">
-                  <label class="toggle">
-                    <input type="checkbox" id="afkEnabled" onchange="toggleAfkPanel(); onEditorInput()">
-                    <span class="slider"></span>
-                  </label>
-                  <input type="number" class="form-control" id="afkMinutes" min="1" max="120" value="10" style="width: 72px;" oninput="onEditorInput()">
-                  <span style="font-size: 12px; color: var(--text-muted);">min</span>
-                </div>
-              </div>
-            </div>
-
-            <div id="afkConfigPanel" style="display: none; margin-bottom: 12px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: rgba(255,255,255,0.02);">
-              <div class="grid-2">
-                <div class="form-group" style="margin-bottom: 0;">
-                  <label>Línea 1 cuando estés AFK</label>
-                  <input type="text" class="form-control" id="afkDetails" maxlength="128" placeholder="💤 Ausente (AFK)" oninput="onEditorInput()">
-                </div>
-                <div class="form-group" style="margin-bottom: 0;">
-                  <label>Línea 2 cuando estés AFK</label>
-                  <input type="text" class="form-control" id="afkState" maxlength="128" placeholder="Vuelvo enseguida" oninput="onEditorInput()">
-                </div>
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label>Rotación de imágenes y textos (segundos, usa coma para imágenes y | para textos)</label>
-              <input type="number" class="form-control" id="customRotationSec" min="15" max="600" value="30" style="width: 110px;" oninput="onEditorInput()">
-            </div>
-              </div>
-            </details>
+            <input type="file" id="rpcVideoFileInput" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" style="display: none;" onchange="handleVideoFileSelected(event)">
 
             <div class="form-group">
               <label>Botón Personalizado 1</label>
@@ -1497,65 +1607,45 @@
                 <input type="url" class="form-control" id="customBtn2Url" placeholder="https://..." oninput="onEditorInput()">
               </div>
             </div>
-          </div>
 
-          <!-- Tab 3: Settings -->
-          <div id="sectionSettings" style="display: none;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-              <strong style="font-size: 14px;">⚙️ Perfil y Ajustes de la App</strong>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="switchMode('spotify', true)">← Volver</button>
-            </div>
-            <div class="info-callout" id="autoDetectedBanner">
-              Si Discord está abierto en tu PC, tu <strong>avatar</strong>, <strong>nombre</strong>, <strong>usuario</strong> y el <strong>nombre de la App</strong> se detectan automáticamente en vivo. Solo llena los campos de abajo si quieres sobrescribirlos.
-            </div>
+            <details style="margin: 12px 0 4px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.015);">
+              <summary style="cursor: pointer; font-weight: 600; font-size: 12.5px; color: var(--text-muted);">⚙️ Más opciones del presence (Reloj, Grupo/Party y Rotación)</summary>
+              <div style="margin-top: 12px;">
+                <div class="grid-2">
+                  <div class="form-group">
+                    <label>Modo de reloj</label>
+                    <div style="display: flex; gap: 6px;">
+                      <select class="form-control" id="customTimerMode" onchange="onEditorInput()">
+                        <option value="elapsed">⏱️ Transcurrido (0:00 →)</option>
+                        <option value="countdown">⏳ Cuenta regresiva</option>
+                        <option value="none">🚫 Oculto</option>
+                      </select>
+                      <button type="button" class="btn btn-secondary btn-sm" onclick="resetCustomTimer()" title="Reiniciar reloj a 0:00">↺</button>
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label>Objetivo (si es regresiva)</label>
+                    <input type="text" class="form-control" id="customCountdownTarget" placeholder="Ej: 22:30 o 30m" oninput="onEditorInput()">
+                  </div>
+                </div>
 
-            <div class="form-group">
-              <label>Discord Client ID (Application ID)</label>
-              <input type="text" class="form-control" id="discordClientId" placeholder="ID numérico de 18 o 19 dígitos" oninput="onEditorInput()">
-              <small>El nombre de la aplicación en <a href="https://discord.com/developers/applications" target="_blank" style="color: #8b96ff;">Discord Developer Portal</a> es el título principal que aparece en la tarjeta.</small>
-            </div>
-
-            <div class="form-group">
-              <label>Intervalo mínimo de actualización (ms)</label>
-              <input type="number" class="form-control" id="minUpdateIntervalMs" min="1500" max="10000" step="500" value="2500" oninput="onEditorInput()">
-              <small>Recomendado: 2500 ms para evitar límites de Discord.</small>
-            </div>
-
-            <div class="switch-row">
-              <div class="switch-info">
-                <h3>Iniciar con Windows</h3>
-                <p>Abre XanyPresence automáticamente al encender tu PC.</p>
+                <div class="grid-2">
+                  <div class="form-group">
+                    <label>Grupo / Party (Opcional)</label>
+                    <div style="display: flex; gap: 6px;">
+                      <input type="number" class="form-control" id="customPartySize" min="0" max="99" placeholder="Actual (ej: 1)" oninput="onEditorInput()">
+                      <input type="number" class="form-control" id="customPartyMax" min="0" max="99" placeholder="Máx (ej: 5)" oninput="onEditorInput()">
+                    </div>
+                    <small>Se muestra junto a Línea 2 (Estado) en modo Jugando.</small>
+                  </div>
+                  <div class="form-group">
+                    <label>Rotación de imágenes y textos (seg)</label>
+                    <input type="number" class="form-control" id="customRotationSec" min="15" max="600" value="30" oninput="onEditorInput()">
+                    <small>Usa coma para imágenes y <code>|</code> para textos.</small>
+                  </div>
+                </div>
               </div>
-              <label class="toggle">
-                <input type="checkbox" id="openAtLogin" onchange="onEditorInput()">
-                <span class="slider"></span>
-              </label>
-            </div>
-
-            <div class="section-divider"></div>
-
-            <h3 style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin-bottom: 12px;">Personalizar perfil en la previsualización</h3>
-
-            <div class="grid-2">
-              <div class="form-group">
-                <label>Nombre visible (opcional)</label>
-                <input type="text" class="form-control" id="previewCustomName" placeholder="Auto desde Discord" oninput="onEditorInput()">
-              </div>
-              <div class="form-group">
-                <label>Usuario / handle (opcional)</label>
-                <input type="text" class="form-control" id="previewCustomHandle" placeholder="Auto desde Discord" oninput="onEditorInput()">
-              </div>
-            </div>
-            <div class="grid-2">
-              <div class="form-group">
-                <label>URL de Avatar (opcional)</label>
-                <input type="url" class="form-control" id="previewCustomAvatar" placeholder="Auto desde Discord" oninput="onEditorInput()">
-              </div>
-              <div class="form-group">
-                <label>Color de Banner (opcional)</label>
-                <input type="text" class="form-control" id="previewBannerColor" placeholder="#191a20 o URL de imagen" oninput="onEditorInput()">
-              </div>
-            </div>
+            </details>
           </div>
         </div>
       </div>
@@ -1588,36 +1678,35 @@
 
               <!-- VIEW 1: FULL USER PROFILE POPOUT (2025/2026 VISUAL REFRESH) -->
               <div class="dc-popout" id="viewPopout">
-                <div class="dc-banner" id="dcBanner">
+                <div class="dc-banner" id="dcBanner" onclick="openPreviewStyleModal()" title="Clic para editar banner y tema en 2 tonos">
+                  <span class="dc-banner-edit-hint">✏️ Editar banner / tema</span>
                   <div class="dc-banner-actions">
-                    <div class="dc-banner-circle-btn" title="Añadir amigo">
+                    <div class="dc-banner-circle-btn" title="Añadir amigo" onclick="event.stopPropagation()">
                       <svg viewBox="0 0 24 24"><path d="M19 14v-2h-2V9h-2v3h-3v2h3v3h2v-3h3zM12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h9v-2H5.8c.64-.73 2.53-1.8 6.2-1.8.34 0 .68.02 1 .05v-2.09c-.33-.04-.66-.16-1-.16z"/></svg>
                     </div>
-                    <div class="dc-banner-circle-btn" title="Más opciones">
+                    <div class="dc-banner-circle-btn" title="Editar banner y tema" onclick="event.stopPropagation(); openPreviewStyleModal()">
                       <svg viewBox="0 0 24 24"><path d="M5 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg>
                     </div>
                   </div>
                 </div>
 
+                <div class="dc-thought-bubble" id="dcThoughtBubble" style="display: none;" onclick="openPreviewStyleModal()" title="Clic para editar estado"></div>
+
                 <div class="dc-avatar-wrap">
                   <div class="dc-avatar-ring">
                     <img class="dc-avatar-img" id="dcAvatarImg" src="https://cdn.discordapp.com/embed/avatars/0.png" alt="Avatar" onerror="this.onerror=null;this.src='https://cdn.discordapp.com/embed/avatars/0.png'">
                   </div>
-                  <div class="dc-status-badge" title="En línea"></div>
+                  <div class="dc-status-badge" id="dcStatusBadge" title="Estado"></div>
                 </div>
 
                 <div class="dc-identity">
                   <div class="dc-display-name" id="dcDisplayName">Aza</div>
                   <div class="dc-handle-row">
                     <span class="dc-username" id="dcUsername">usuario</span>
-                    <span class="dc-badges-pill" title="Insignias de perfil">
-                      <!-- HypeSquad Balance SVG -->
-                      <svg class="dc-badge-svg" viewBox="0 0 24 24"><path fill="#45ddc0" d="M12 2L4 7v10l8 5 8-5V7l-8-5zm0 3.2L17.2 8.5 12 11.8 6.8 8.5 12 5.2zm-5.5 5.4l4.5 2.8v5.2l-4.5-2.8v-5.2zm11 0v5.2L13 18.6v-5.2l4.5-2.8z"/></svg>
-                      <!-- Nitro SVG -->
-                      <svg class="dc-badge-svg" viewBox="0 0 24 24"><path fill="#ff73fa" d="M19.8 6.2c-.8-1.4-2.1-2.5-3.6-3.1-1.6-.6-3.4-.6-5 0-1.5.6-2.8 1.7-3.6 3.1L4.5 12l3.1 5.8c.8 1.4 2.1 2.5 3.6 3.1 1.6.6 3.4.6 5 0 1.5-.6 2.8-1.7 3.6-3.1L22.9 12l-3.1-5.8zM13.7 16c-2.2 0-4-1.8-4-4s1.8-4 4-4 4 1.8 4 4-1.8 4-4 4z"/></svg>
-                      <!-- Active Developer SVG -->
-                      <svg class="dc-badge-svg" viewBox="0 0 24 24"><path fill="#23a55a" d="M12 2l8.5 4.9v9.8L12 22l-8.5-5.3V6.9L12 2zm-1.2 12.6L7.6 12l3.2-2.6-1.1-1.4L5.2 12l4.5 4 1.1-1.4zm2.4 0l1.1 1.4 4.5-4-4.5-4-1.1 1.4L16.4 12l-3.2 2.6z"/></svg>
-                    </span>
+                    <span id="dcPronouns" style="display: none; font-size: 12px; color: var(--dc-text-secondary);"></span>
+                  </div>
+                  <div style="margin-top: 6px;">
+                    <span class="dc-badges-pill" id="dcBadgesPill" onclick="openBadgesPickerModal()" title="Clic para elegir medallas de Discord"></span>
                   </div>
                 </div>
 
@@ -1659,6 +1748,7 @@
                   <div class="dc-hidden-activity-notice" id="popoutHiddenNotice" style="display: none;">
                     Presencia oculta en Discord ahora mismo (pausada o desactivada).
                   </div>
+                  <button type="button" class="dc-edit-profile-btn" onclick="openPreviewStyleModal()">✏️ Editar perfil visual</button>
                 </div>
               </div>
 
@@ -1741,7 +1831,359 @@
         </div>
       </div>
     </div>
+
+    <!-- Bottom Row: Standalone Auto-AFK Card + Side-by-Side AFK Preview -->
+    <div style="display: flex; flex-direction: column; gap: 16px; align-self: start;">
+      <div class="card" id="afkStandaloneCard" style="align-self: stretch;">
+      <div class="card-body" style="padding: 12px 16px;">
+        <details id="afkStandaloneDetails">
+          <summary style="cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-weight: 600; font-size: 13.5px; color: var(--text); list-style: none;">
+            <span>💤 Auto-AFK <span style="font-weight: 400; color: var(--text-muted); font-size: 12px;">(Presence independiente al ausentarse)</span></span>
+            <span id="afkStatusPill" style="font-size: 11px; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,0.06); color: var(--text-muted);">Desactivado</span>
+          </summary>
+
+          <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border);">
+            <div class="toggle-row" style="margin-bottom: 12px;">
+              <div>
+                <h3>Activar Presence Auto-AFK</h3>
+                <p>Reemplaza por completo tu presence actual (Spotify o Personalizado) cuando no uses la PC.</p>
+              </div>
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <input type="number" class="form-control" id="afkMinutes" min="1" max="120" value="10" style="width: 68px;" oninput="toggleAfkPanel(); onEditorInput()">
+                  <span style="font-size: 12px; color: var(--text-muted);">min</span>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" id="afkEnabled" onchange="toggleAfkPanel(); onEditorInput(); updatePreview();">
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div id="afkConfigPanel" style="display: none;">
+              <div class="form-group">
+                <label>ID de App de Discord para AFK (Opcional)</label>
+                <input type="text" class="form-control" id="afkDiscordClientId" placeholder="Opcional: pega otro Client ID para cambiar el nombre de la App al estar AFK" oninput="onEditorInput()">
+                <small>Si lo dejas vacío, usa tu App principal. Si pones otro ID del <a href="https://discord.com/developers/applications" target="_blank" style="color: #8b96ff;">Discord Developer Portal</a>, el título de la App cambiará cuando estés AFK.</small>
+              </div>
+
+              <div class="grid-2">
+                <div class="form-group">
+                  <label>Tipo de actividad (AFK)</label>
+                  <select class="form-control" id="afkActivityType" onchange="onEditorInput()">
+                    <option value="0">🎮 Jugando</option>
+                    <option value="1">🟣 Transmitiendo</option>
+                    <option value="2">🎧 Escuchando</option>
+                    <option value="3">📺 Viendo</option>
+                    <option value="5">🏆 Compitiendo en</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Qué se muestra en estado (AFK)</label>
+                  <select class="form-control" id="afkStatusDisplayType" onchange="onEditorInput()">
+                    <option value="0">Nombre de la App</option>
+                    <option value="1">Línea 1 (Detalles)</option>
+                    <option value="2">Línea 2 (Estado)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>Línea 1 (Detalles AFK)</label>
+                <input type="text" class="form-control" id="afkDetails" maxlength="128" placeholder="💤 Ausente (AFK)" oninput="onEditorInput()">
+                <div class="var-picker">
+                  <button type="button" class="var-toggle-btn" onclick="toggleVarPicker(this)">⚡ Variables ▾</button>
+                  <div class="var-dropdown">
+                    <button type="button" class="var-chip" onclick="insertVar('afkDetails', '{hora}')">+ {hora}</button>
+                    <button type="button" class="var-chip" onclick="insertVar('afkDetails', '{fecha}')">+ {fecha}</button>
+                    <button type="button" class="var-chip" onclick="insertVar('afkDetails', '{ventana}')">+ {ventana}</button>
+                    <button type="button" class="var-chip" onclick="insertVar('afkDetails', '{juego}')">+ {juego}</button>
+                    <button type="button" class="var-chip" onclick="insertVar('afkDetails', '{cancion}')">+ {cancion}</button>
+                    <button type="button" class="var-chip" onclick="insertVar('afkDetails', '{artista}')">+ {artista}</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>Línea 2 (Estado AFK)</label>
+                <input type="text" class="form-control" id="afkState" maxlength="128" placeholder="Vuelvo enseguida" oninput="onEditorInput()">
+                <div class="var-picker">
+                  <button type="button" class="var-toggle-btn" onclick="toggleVarPicker(this)">⚡ Variables ▾</button>
+                  <div class="var-dropdown">
+                    <button type="button" class="var-chip" onclick="insertVar('afkState', '{hora}')">+ {hora}</button>
+                    <button type="button" class="var-chip" onclick="insertVar('afkState', '{fecha}')">+ {fecha}</button>
+                    <button type="button" class="var-chip" onclick="insertVar('afkState', '{ventana}')">+ {ventana}</button>
+                    <button type="button" class="var-chip" onclick="insertVar('afkState', '{juego}')">+ {juego}</button>
+                    <button type="button" class="var-chip" onclick="insertVar('afkState', '{cancion}')">+ {cancion}</button>
+                    <button type="button" class="var-chip" onclick="insertVar('afkState', '{artista}')">+ {artista}</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div class="form-group">
+                  <label>Imagen Grande (AFK)</label>
+                  <div style="display: flex; gap: 6px;">
+                    <input type="text" class="form-control" id="afkLargeImg" placeholder="https://... o Asset Key" oninput="onEditorInput()">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="triggerImageUpload('afkLargeImg', this, false)" title="Subir imagen desde tu PC">📁 Subir</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="triggerImageUpload('afkLargeImg', this, true)" title="Cargar un .GIF desde tu PC">📁 GIF</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="triggerVideoUpload('afkLargeImg', this)" title="Convertir video MP4 a GIF optimizado (máx 8 MB)">🎬 MP4</button>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Tooltip Imagen Grande</label>
+                  <input type="text" class="form-control" id="afkLargeText" maxlength="128" placeholder="Texto al pasar el mouse" oninput="onEditorInput()">
+                  <div class="var-picker">
+                    <button type="button" class="var-toggle-btn" onclick="toggleVarPicker(this)">⚡ Variables ▾</button>
+                    <div class="var-dropdown">
+                      <button type="button" class="var-chip" onclick="insertVar('afkLargeText', '{hora}')">+ {hora}</button>
+                      <button type="button" class="var-chip" onclick="insertVar('afkLargeText', '{fecha}')">+ {fecha}</button>
+                      <button type="button" class="var-chip" onclick="insertVar('afkLargeText', '{ventana}')">+ {ventana}</button>
+                      <button type="button" class="var-chip" onclick="insertVar('afkLargeText', '{juego}')">+ {juego}</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div class="form-group">
+                  <label>Imagen Pequeña (AFK)</label>
+                  <div style="display: flex; gap: 6px;">
+                    <input type="text" class="form-control" id="afkSmallImg" placeholder="https://... o Asset Key" oninput="onEditorInput()">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="triggerImageUpload('afkSmallImg', this, false)" title="Subir imagen desde tu PC">📁 Subir</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="triggerImageUpload('afkSmallImg', this, true)" title="Cargar un .GIF desde tu PC">📁 GIF</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="triggerVideoUpload('afkSmallImg', this)" title="Convertir video MP4 a GIF optimizado (máx 8 MB)">🎬 MP4</button>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Tooltip Imagen Pequeña</label>
+                  <input type="text" class="form-control" id="afkSmallText" maxlength="128" placeholder="Texto al pasar el mouse" oninput="onEditorInput()">
+                  <div class="var-picker">
+                    <button type="button" class="var-toggle-btn" onclick="toggleVarPicker(this)">⚡ Variables ▾</button>
+                    <div class="var-dropdown">
+                      <button type="button" class="var-chip" onclick="insertVar('afkSmallText', '{hora}')">+ {hora}</button>
+                      <button type="button" class="var-chip" onclick="insertVar('afkSmallText', '{fecha}')">+ {fecha}</button>
+                      <button type="button" class="var-chip" onclick="insertVar('afkSmallText', '{ventana}')">+ {ventana}</button>
+                      <button type="button" class="var-chip" onclick="insertVar('afkSmallText', '{juego}')">+ {juego}</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>Botón AFK 1 (Opcional)</label>
+                <div class="grid-2">
+                  <input type="text" class="form-control" id="afkBtn1Label" maxlength="32" placeholder="Texto del botón" oninput="onEditorInput()">
+                  <input type="url" class="form-control" id="afkBtn1Url" placeholder="https://..." oninput="onEditorInput()">
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>Botón AFK 2 (Opcional)</label>
+                <div class="grid-2">
+                  <input type="text" class="form-control" id="afkBtn2Label" maxlength="32" placeholder="Texto del botón" oninput="onEditorInput()">
+                  <input type="url" class="form-control" id="afkBtn2Url" placeholder="https://..." oninput="onEditorInput()">
+                </div>
+              </div>
+
+              <details style="margin-top: 10px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.015);">
+                <summary style="cursor: pointer; font-weight: 600; font-size: 12.5px; color: var(--text-muted);">⚙️ Más opciones AFK (Reloj y Grupo/Party)</summary>
+                <div style="margin-top: 12px;">
+                  <div class="grid-2">
+                    <div class="form-group">
+                      <label>Modo de reloj (AFK)</label>
+                      <select class="form-control" id="afkTimerMode" onchange="onEditorInput()">
+                        <option value="elapsed">⏱️ Tiempo ausente (0:00 →)</option>
+                        <option value="countdown">⏳ Cuenta regresiva</option>
+                        <option value="none">🚫 Oculto</option>
+                      </select>
+                    </div>
+                    <div class="form-group">
+                      <label>Objetivo (si es regresiva)</label>
+                      <input type="text" class="form-control" id="afkCountdownTarget" placeholder="Ej: 22:30 o 15m" oninput="onEditorInput()">
+                    </div>
+                  </div>
+                  <div class="form-group" style="margin-bottom: 0;">
+                    <label>Grupo / Party (Opcional)</label>
+                    <div style="display: flex; gap: 6px;">
+                      <input type="number" class="form-control" id="afkPartySize" min="0" max="99" placeholder="Actual (ej: 1)" oninput="onEditorInput()">
+                      <input type="number" class="form-control" id="afkPartyMax" min="0" max="99" placeholder="Máx (ej: 5)" oninput="onEditorInput()">
+                    </div>
+                  </div>
+                </div>
+              </details>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+    </div>
+
+    <div class="preview-column" id="afkPreviewColumn" style="display: none; align-self: start;">
+      <div class="card">
+        <div class="card-header">
+          <h2>
+            💤 Previsualización Auto-AFK
+            <span class="live-pill" style="color: #f0b232; background: rgba(240, 178, 50, 0.12); border-color: rgba(240, 178, 50, 0.35);">MODO AFK</span>
+          </h2>
+        </div>
+        <div class="card-body">
+          <div class="dc-stage dc-surface" id="afkDcSurface">
+            <div class="dc-standalone-card" style="width: 100%;">
+              <div class="dc-activity-card" id="afkCardActivityCard">
+                <div class="dc-activity-top">
+                  <span class="dc-activity-verb" id="afkCardActivityVerb">Jugando</span>
+                  <span class="dc-activity-dots">
+                    <svg viewBox="0 0 24 24"><path d="M5 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg>
+                  </span>
+                </div>
+                <div class="dc-activity-row">
+                  <div class="dc-art-box">
+                    <div class="dc-large-img-wrap has-dc-tooltip" id="afkCardLargeWrap" data-tooltip="">
+                      <img class="dc-large-img" id="afkCardLargeImg" src="" alt="" style="display:none;" onerror="this.style.display='none';document.getElementById('afkCardFallbackArt').style.display='block'">
+                      <svg class="dc-fallback-art" id="afkCardFallbackArt" viewBox="0 0 24 24"><path d="M6 7h12a4 4 0 0 1 3.92 3.22l.8 4.4A3.5 3.5 0 0 1 19.28 19a3.2 3.2 0 0 1-2.56-1.28L15.2 15.7a1 1 0 0 0-.8-.4H9.6a1 1 0 0 0-.8.4l-1.52 2.02A3.2 3.2 0 0 1 4.72 19a3.5 3.5 0 0 1-3.44-4.38l.8-4.4A4 4 0 0 1 6 7Zm1.5 3v1.5H6V13h1.5v1.5H9V13h1.5v-1.5H9V10H7.5Zm8.75.75a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg>
+                    </div>
+                    <div class="dc-small-img-wrap has-dc-tooltip" id="afkCardSmallWrap" data-tooltip="">
+                      <img class="dc-small-img" id="afkCardSmallImg" src="" alt="" onerror="this.parentElement.style.display='none'">
+                    </div>
+                  </div>
+                  <div class="dc-activity-meta">
+                    <div class="dc-app-title" id="afkCardAppTitle">Azagst</div>
+                    <div class="dc-detail-line" id="afkCardDetail"></div>
+                    <div class="dc-state-line" id="afkCardState"></div>
+                    <div class="dc-timer-row" id="afkCardTimerRow">
+                      <svg viewBox="0 0 24 24"><path d="M6 2h12v4.5c0 2.05-1.08 3.95-2.84 5L14 12.2l1.16.7c1.76 1.05 2.84 2.95 2.84 5V22H6v-4.1c0-2.05 1.08-3.95 2.84-5L10 12.2l-1.16-.7C7.08 10.45 6 8.55 6 6.5V2Zm2 2v2.5c0 1.35.72 2.6 1.88 3.28L12 11.04l2.12-1.26A3.8 3.8 0 0 0 16 6.5V4H8Zm0 16h8v-2.1c0-1.35-.72-2.6-1.88-3.28L12 13.36l-2.12 1.26A3.8 3.8 0 0 0 8 17.9V20Z"/></svg>
+                      <span id="afkCardTimerText">0:00</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="dc-buttons-col" id="afkCardButtonsCol" style="display: none;">
+                  <a href="#" onclick="return false;" class="dc-rpc-btn" id="afkCardBtn1" style="display: none;"></a>
+                  <a href="#" onclick="return false;" class="dc-rpc-btn" id="afkCardBtn2" style="display: none;"></a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   </main>
+
+  <!-- Dedicated Full-Page Settings View -->
+  <section id="settingsPageView" style="display: none; max-width: 920px; width: 100%; margin: 24px auto; padding: 0 20px 40px;">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px;">
+      <div>
+        <h2 style="font-size: 18px; font-weight: 700; margin: 0;">⚙️ Ajustes de la App</h2>
+        <p style="font-size: 12.5px; color: var(--text-muted); margin: 4px 0 0;">Configuración general de XanyPresence, comportamiento de ventana y respaldos.</p>
+      </div>
+      <button type="button" class="btn btn-secondary" onclick="toggleSettingsView(false)">← Volver al Presence</button>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 16px;">
+      <div class="card">
+        <div class="card-header"><h2>🪟 Ventana y Windows</h2></div>
+        <div class="card-body">
+          <div class="switch-row">
+            <div class="switch-info">
+              <h3>Iniciar con Windows</h3>
+              <p>Abre XanyPresence automáticamente en segundo plano al encender tu PC.</p>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="openAtLogin" onchange="toggleOpenAtLogin()">
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="switch-row">
+            <div class="switch-info">
+              <h3>Siempre en primer plano (Always on Top)</h3>
+              <p>Mantiene la ventana de XanyPresence por encima de otras aplicaciones.</p>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="alwaysOnTop" onchange="saveWindowPrefs()">
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="form-group" style="margin-top: 12px; margin-bottom: 0;">
+            <label>Comportamiento al cerrar la ventana (✕)</label>
+            <select class="form-control" id="closeBehavior" onchange="saveWindowPrefs()">
+              <option value="minimize">Ocultar a la bandeja del reloj (seguir activo en segundo plano)</option>
+              <option value="quit">Cerrar la aplicación por completo</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h2>🎵 Música, Letras y Rendimiento</h2></div>
+        <div class="card-body">
+          <div class="grid-2">
+            <div class="form-group">
+              <label>Intervalo mínimo de actualización (ms)</label>
+              <input type="number" class="form-control" id="minUpdateIntervalMs" min="1500" max="10000" step="500" value="2500" oninput="onEditorInput()">
+              <small>Recomendado: 2500 ms para evitar límites de Discord.</small>
+            </div>
+            <div class="form-group">
+              <label>Espera antes de ocultar música pausada (seg)</label>
+              <input type="number" class="form-control" id="pauseGraceSec" min="0" max="60" value="0" oninput="onEditorInput()">
+              <small>Ej: 10 seg evita que desaparezca tu estado si pausas un momento.</small>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 6px; border-top: 1px solid var(--border);">
+            <span style="font-size: 12.5px; color: var(--text-muted);">¿Alguna canción cargó una portada o letra incorrecta?</span>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="clearAppCache()">🧹 Limpiar caché actual</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h2>🎨 Previsualización de Discord</h2></div>
+        <div class="card-body">
+          <div class="form-group">
+            <label>Tema de Discord predeterminado</label>
+            <select class="form-control" id="preferredDiscordTheme" onchange="setDiscordTheme(this.value, true)">
+              <option value="ash">Discord Oscuro (Ash)</option>
+              <option value="onyx">Discord Onyx (Negro)</option>
+            </select>
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label>Nombre visible (opcional)</label>
+              <input type="text" class="form-control" id="previewCustomName" placeholder="Auto desde Discord" oninput="onEditorInput()">
+            </div>
+            <div class="form-group">
+              <label>Usuario / handle (opcional)</label>
+              <input type="text" class="form-control" id="previewCustomHandle" placeholder="Auto desde Discord" oninput="onEditorInput()">
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label>URL de Avatar (opcional)</label>
+              <input type="url" class="form-control" id="previewCustomAvatar" placeholder="Auto desde Discord" oninput="onEditorInput()">
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label>Color de Banner (opcional)</label>
+              <input type="text" class="form-control" id="previewBannerColor" placeholder="#191a20 o URL de imagen" oninput="onEditorInput()">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h2>💾 Respaldo y Datos</h2></div>
+        <div class="card-body">
+          <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+            <button type="button" class="btn btn-secondary" onclick="exportFullBackup()">📤 Exportar respaldo completo (.json)</button>
+            <button type="button" class="btn btn-secondary" onclick="document.getElementById('backupImportFileInput').click()">📥 Importar respaldo (.json)</button>
+            <button type="button" class="btn btn-secondary" onclick="openDataDir()">📁 Abrir carpeta de datos</button>
+            <button type="button" class="btn btn-secondary" style="color: #f23f42; border-color: rgba(242, 63, 66, 0.35);" onclick="resetFactoryConfig()">⚠️ Restablecer de fábrica</button>
+          </div>
+          <input type="file" id="backupImportFileInput" accept=".json,application/json" style="display: none;" onchange="importFullBackup(event)">
+        </div>
+      </div>
+    </div>
+  </section>
 
   <div class="toast" id="toast"></div>
 
@@ -1784,6 +2226,114 @@
     </div>
   </div>
 
+  <!-- In-app Modal (replaces browser prompt() which is unsupported in Electron) -->
+  <div class="onboarding-overlay" id="xanyModalOverlay">
+    <div class="onboarding-card" style="max-width: 460px;">
+      <h2 id="xanyModalTitle" style="font-size: 16px; margin-bottom: 6px;"></h2>
+      <p id="xanyModalDesc" style="margin-bottom: 12px; display: none;"></p>
+      <div class="form-group" style="margin-bottom: 14px;">
+        <input type="text" class="form-control" id="xanyModalInput" onkeydown="if (event.key === 'Enter') confirmXanyModal()">
+        <textarea class="form-control" id="xanyModalTextarea" rows="8" style="display: none; font-family: monospace; font-size: 12px; resize: vertical;"></textarea>
+      </div>
+      <div id="xanyModalAppGroup" style="display: none; margin-bottom: 14px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: rgba(255,255,255,0.02);">
+        <label style="display: block; font-size: 12px; font-weight: 600; margin-bottom: 8px; color: var(--text);">App de Discord para este perfil</label>
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <label style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; cursor: pointer;">
+            <input type="radio" name="xanyModalAppChoice" id="xanyModalAppSame" value="same" checked onchange="toggleXanyModalAppInput()">
+            Usar la misma App principal
+          </label>
+          <label style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; cursor: pointer;">
+            <input type="radio" name="xanyModalAppChoice" id="xanyModalAppCustom" value="custom" onchange="toggleXanyModalAppInput()">
+            Usar una App diferente (otro Client ID)
+          </label>
+        </div>
+        <input type="text" class="form-control" id="xanyModalAppId" placeholder="Pega aquí el Client ID de la otra App" style="display: none; margin-top: 8px;" onkeydown="if (event.key === 'Enter') confirmXanyModal()">
+      </div>
+      <div style="display: flex; gap: 10px; justify-content: flex-end;">
+        <button type="button" class="btn btn-secondary" id="xanyModalCancelBtn" onclick="closeXanyModal(null)">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="xanyModalConfirmBtn" onclick="confirmXanyModal()">Aceptar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Preview Style & Nitro 2-Tone Editor Modal -->
+  <div class="onboarding-overlay" id="previewStyleModal">
+    <div class="onboarding-card" style="max-width: 470px;">
+      <h2 style="font-size: 16px; margin-bottom: 6px;">🎨 Personalizar Previsualización</h2>
+      <p style="margin-bottom: 14px;">Edita tu banner, el tema Nitro en 2 tonos y tu burbuja de estado directamente.</p>
+
+      <div class="form-group">
+        <label>Banner (URL, imagen o GIF)</label>
+        <div style="display: flex; gap: 6px;">
+          <input type="text" class="form-control" id="psBannerUrl" placeholder="https://... (deja vacío para usar el de Discord)">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="triggerImageUpload('psBannerUrl', this, false)">📁 Subir</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="triggerImageUpload('psBannerUrl', this, true)">📁 GIF</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="triggerVideoUpload('psBannerUrl', this)" title="Convertir MP4 a GIF">🎬 MP4</button>
+        </div>
+      </div>
+
+      <div style="padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 12px; background: rgba(255,255,255,0.02);">
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer; margin-bottom: 10px;">
+          <input type="checkbox" id="psThemeEnabled" onchange="document.getElementById('psThemeColorsRow').style.display = this.checked ? 'grid' : 'none';">
+          Activar tema de perfil Nitro en 2 tonos
+        </label>
+        <div class="grid-2" id="psThemeColorsRow" style="display: none;">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label>Color Principal</label>
+            <div style="display: flex; gap: 6px; align-items: center;">
+              <input type="color" id="psThemePrimary" value="#e0dec8" style="width: 38px; height: 32px; border: none; background: transparent; cursor: pointer;">
+              <input type="text" class="form-control" id="psThemePrimaryHex" value="#e0dec8" oninput="document.getElementById('psThemePrimary').value = this.value">
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label>Color Acento</label>
+            <div style="display: flex; gap: 6px; align-items: center;">
+              <input type="color" id="psThemeAccent" value="#959d82" style="width: 38px; height: 32px; border: none; background: transparent; cursor: pointer;">
+              <input type="text" class="form-control" id="psThemeAccentHex" value="#959d82" oninput="document.getElementById('psThemeAccent').value = this.value">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Burbuja de estado (opcional)</label>
+          <input type="text" class="form-control" id="psCustomStatus" maxlength="60" placeholder="Ej: Qué ganas de...">
+        </div>
+        <div class="form-group">
+          <label>Nota / pronombres (opcional)</label>
+          <input type="text" class="form-control" id="psPronouns" maxlength="40" placeholder="Ej: tkm bubuciña">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Estado en el avatar</label>
+        <select class="form-control" id="psUserStatus">
+          <option value="online">🟢 En línea</option>
+          <option value="idle">🌙 Ausente</option>
+          <option value="dnd">⛔ No molestar</option>
+        </select>
+      </div>
+
+      <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 6px;">
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('previewStyleModal').classList.remove('show')">Cancelar</button>
+        <button type="button" class="btn btn-primary" onclick="savePreviewStyleModal()">Guardar visual</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Discord Badges Picker Modal -->
+  <div class="onboarding-overlay" id="badgesPickerModal">
+    <div class="onboarding-card" style="max-width: 450px;">
+      <h2 style="font-size: 16px; margin-bottom: 6px;">🏅 Medallas de Discord</h2>
+      <p style="margin-bottom: 12px;">Elige las insignias que quieres mostrar en tu tarjeta de perfil.</p>
+      <div id="badgesPickerGrid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px;"></div>
+      <div style="display: flex; gap: 10px; justify-content: flex-end;">
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('badgesPickerModal').classList.remove('show')">Cancelar</button>
+        <button type="button" class="btn btn-primary" onclick="saveBadgesPickerModal()">Aplicar medallas</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     let savedConfig = {};
     let liveSpotifyState = { playing: false, sampledAt: Date.now() };
@@ -1795,11 +2345,171 @@
     let hasLoadedInitial = false;
     let isDirty = false;
 
+    const DISCORD_BADGES = [
+      { id: 'hypesquad_balance', label: 'HypeSquad Balance', svg: '<svg class="dc-badge-svg" viewBox="0 0 24 24"><path fill="#45ddc0" d="M12 2L4 7v10l8 5 8-5V7l-8-5zm0 3.2L17.2 8.5 12 11.8 6.8 8.5 12 5.2zm-5.5 5.4l4.5 2.8v5.2l-4.5-2.8v-5.2zm11 0v5.2L13 18.6v-5.2l4.5-2.8z"/></svg>' },
+      { id: 'hypesquad_bravery', label: 'HypeSquad Bravery', svg: '<svg class="dc-badge-svg" viewBox="0 0 24 24"><path fill="#9c84ef" d="M12 2L4 6v7c0 5 3.4 8.5 8 9 4.6-.5 8-4 8-9V6l-8-4zm0 4.5l4 2.5v3.5l-4 3-4-3V9l4-2.5z"/></svg>' },
+      { id: 'hypesquad_brilliance', label: 'HypeSquad Brilliance', svg: '<svg class="dc-badge-svg" viewBox="0 0 24 24"><path fill="#f47b67" d="M12 2l2.6 6.2L21 9l-4.8 4.4L17.5 20 12 16.7 6.5 20l1.3-6.6L3 9l6.4-.8L12 2z"/></svg>' },
+      { id: 'nitro', label: 'Discord Nitro', svg: '<svg class="dc-badge-svg" viewBox="0 0 24 24"><path fill="#ff73fa" d="M19.8 6.2c-.8-1.4-2.1-2.5-3.6-3.1-1.6-.6-3.4-.6-5 0-1.5.6-2.8 1.7-3.6 3.1L4.5 12l3.1 5.8c.8 1.4 2.1 2.5 3.6 3.1 1.6.6 3.4.6 5 0 1.5-.6 2.8-1.7 3.6-3.1L22.9 12l-3.1-5.8zM13.7 16c-2.2 0-4-1.8-4-4s1.8-4 4-4 4 1.8 4 4-1.8 4-4 4z"/></svg>' },
+      { id: 'booster', label: 'Server Booster', svg: '<svg class="dc-badge-svg" viewBox="0 0 24 24"><path fill="#f47fff" d="M12 2l6 6-6 14L6 8l6-6zm0 4.2L9.2 9 12 15.8 14.8 9 12 6.2z"/></svg>' },
+      { id: 'active_dev', label: 'Active Developer', svg: '<svg class="dc-badge-svg" viewBox="0 0 24 24"><path fill="#23a55a" d="M12 2l8.5 4.9v9.8L12 22l-8.5-5.3V6.9L12 2zm-1.2 12.6L7.6 12l3.2-2.6-1.1-1.4L5.2 12l4.5 4 1.1-1.4zm2.4 0l1.1 1.4 4.5-4-4.5-4-1.1 1.4L16.4 12l-3.2 2.6z"/></svg>' },
+      { id: 'early_supporter', label: 'Early Supporter', svg: '<svg class="dc-badge-svg" viewBox="0 0 24 24"><path fill="#5865f2" d="M12 3a9 9 0 100 18 9 9 0 000-18zm-2 6h4v2h-4V9zm-1 4h6l-1 4h-4l-1-4z"/></svg>' },
+      { id: 'bug_hunter', label: 'Bug Hunter', svg: '<svg class="dc-badge-svg" viewBox="0 0 24 24"><path fill="#3ba55c" d="M14 5h-4l-1 2H6v2h1.2c-.1.5-.2 1-.2 1.5V12H5v2h2v1.5c0 2.5 2 4.5 5 4.5s5-2 5-4.5V14h2v-2h-2v-1.5c0-.5-.1-1-.2-1.5H18V7h-3l-1-2z"/></svg>' },
+      { id: 'quest', label: 'Discord Quest', svg: '<svg class="dc-badge-svg" viewBox="0 0 24 24"><path fill="#7c8cff" d="M12 3a9 9 0 106.3 15.4l2.1 2.1 1.4-1.4-2.1-2.1A9 9 0 0012 3zm0 3a6 6 0 110 12 6 6 0 010-12z"/></svg>' },
+      { id: 'orbs', label: 'Orbs Apprentice', svg: '<svg class="dc-badge-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="#46c46e"/><circle cx="10" cy="10" r="2.5" fill="#d9ffe6"/></svg>' },
+    ];
+
+    function renderPreviewBadges(badgeIds) {
+      const pill = document.getElementById('dcBadgesPill');
+      if (!pill) return;
+      const list = Array.isArray(badgeIds) ? badgeIds : ['hypesquad_balance', 'nitro', 'active_dev'];
+      const icons = list.map((id) => DISCORD_BADGES.find((b) => b.id === id)).filter(Boolean);
+      if (icons.length === 0) {
+        pill.innerHTML = '<span style="font-size:10px;opacity:0.6;padding:0 3px;">+ Medallas</span>';
+      } else {
+        pill.innerHTML = icons.map((b) => `<span title="${b.label}" style="display:inline-flex;">${b.svg}</span>`).join('');
+      }
+    }
+
+    function openPreviewStyleModal() {
+      const p = savedConfig.previewProfile || {};
+      document.getElementById('psBannerUrl').value = document.getElementById('previewBannerColor').value.trim() || p.banner || '';
+      const hasNitro = Boolean(p.themePrimary && p.themeAccent);
+      document.getElementById('psThemeEnabled').checked = hasNitro;
+      document.getElementById('psThemeColorsRow').style.display = hasNitro ? 'grid' : 'none';
+      const prim = p.themePrimary || '#e0dec8';
+      const acc = p.themeAccent || '#959d82';
+      document.getElementById('psThemePrimary').value = prim;
+      document.getElementById('psThemePrimaryHex').value = prim;
+      document.getElementById('psThemeAccent').value = acc;
+      document.getElementById('psThemeAccentHex').value = acc;
+      document.getElementById('psThemePrimary').oninput = (e) => { document.getElementById('psThemePrimaryHex').value = e.target.value; };
+      document.getElementById('psThemeAccent').oninput = (e) => { document.getElementById('psThemeAccentHex').value = e.target.value; };
+      document.getElementById('psCustomStatus').value = p.customStatus || '';
+      document.getElementById('psPronouns').value = p.pronouns || '';
+      document.getElementById('psUserStatus').value = p.status || 'online';
+      document.getElementById('previewStyleModal').classList.add('show');
+    }
+
+    async function savePreviewStyleModal() {
+      const bannerVal = document.getElementById('psBannerUrl').value.trim();
+      const useNitro = document.getElementById('psThemeEnabled').checked;
+      const themePrimary = useNitro ? (document.getElementById('psThemePrimaryHex').value.trim() || document.getElementById('psThemePrimary').value) : '';
+      const themeAccent = useNitro ? (document.getElementById('psThemeAccentHex').value.trim() || document.getElementById('psThemeAccent').value) : '';
+      const customStatus = document.getElementById('psCustomStatus').value.trim();
+      const pronouns = document.getElementById('psPronouns').value.trim();
+      const status = document.getElementById('psUserStatus').value || 'online';
+
+      document.getElementById('previewBannerColor').value = bannerVal;
+      const nextPreview = {
+        ...(savedConfig.previewProfile || {}),
+        banner: bannerVal,
+        themePrimary,
+        themeAccent,
+        customStatus,
+        pronouns,
+        status,
+      };
+      savedConfig.previewProfile = nextPreview;
+      await fetch('/api/preview/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(nextPreview),
+      }).catch(() => {});
+      document.getElementById('previewStyleModal').classList.remove('show');
+      updatePreview();
+      showToast('Estilo visual actualizado');
+    }
+
+    function openBadgesPickerModal() {
+      const current = Array.isArray(savedConfig.previewProfile?.badges)
+        ? savedConfig.previewProfile.badges
+        : ['hypesquad_balance', 'nitro', 'active_dev'];
+      const grid = document.getElementById('badgesPickerGrid');
+      grid.innerHTML = DISCORD_BADGES.map((b) => `
+        <label class="badge-opt-item">
+          <input type="checkbox" value="${b.id}" ${current.includes(b.id) ? 'checked' : ''}>
+          ${b.svg}
+          <span>${b.label}</span>
+        </label>
+      `).join('');
+      document.getElementById('badgesPickerModal').classList.add('show');
+    }
+
+    async function saveBadgesPickerModal() {
+      const checked = [...document.querySelectorAll('#badgesPickerGrid input:checked')].map((el) => el.value);
+      const nextPreview = {
+        ...(savedConfig.previewProfile || {}),
+        badges: checked,
+      };
+      savedConfig.previewProfile = nextPreview;
+      await fetch('/api/preview/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(nextPreview),
+      }).catch(() => {});
+      document.getElementById('badgesPickerModal').classList.remove('show');
+      renderPreviewBadges(checked);
+      showToast('Medallas actualizadas');
+    }
+
+    function openPreviewRpcLink(rawUrl) {
+      const u = String(rawUrl || '').trim();
+      if (!u) {
+        showToast('Este botón aún no tiene un enlace configurado', 'error');
+        return;
+      }
+      const normalized = /^https?:\/\//i.test(u) ? u : `https://${u}`;
+      window.open(normalized, '_blank', 'noopener');
+    }
+
+    function mixHex(hexA, hexB, weightB) {
+      const parse = (h) => {
+        const m = String(h || '').trim().match(/^#?([0-9a-f]{6})$/i);
+        if (!m) return [36, 36, 41];
+        const n = parseInt(m[1], 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      };
+      const [r1, g1, b1] = parse(hexA);
+      const [r2, g2, b2] = parse(hexB);
+      const w = Math.max(0, Math.min(1, weightB));
+      const r = Math.round(r1 * (1 - w) + r2 * w);
+      const g = Math.round(g1 * (1 - w) + g2 * w);
+      const b = Math.round(b1 * (1 - w) + b2 * w);
+      return `#${[r, g, b].map((x) => x.toString(16).padStart(2, '0')).join('')}`;
+    }
+
+    function isLightHex(hex) {
+      const m = String(hex || '').trim().match(/^#?([0-9a-f]{6})$/i);
+      if (!m) return false;
+      const n = parseInt(m[1], 16);
+      const r = (n >> 16) & 255;
+      const g = (n >> 8) & 255;
+      const b = n & 255;
+      return (0.299 * r + 0.587 * g + 0.114 * b) > 145;
+    }
+
     const DEFAULT_AVATAR = 'https://cdn.discordapp.com/embed/avatars/0.png';
 
     if (window.xanyWindow) {
       document.getElementById('winControls').style.display = 'inline-flex';
     }
+
+    function closeAllVarPickers() {
+      document.querySelectorAll('.var-picker.open').forEach((el) => el.classList.remove('open'));
+    }
+
+    function toggleVarPicker(btn) {
+      const picker = btn.closest('.var-picker');
+      const wasOpen = picker.classList.contains('open');
+      closeAllVarPickers();
+      if (!wasOpen) picker.classList.add('open');
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.var-picker')) {
+        closeAllVarPickers();
+      }
+    });
 
     function insertVar(inputId, varText) {
       const el = document.getElementById(inputId);
@@ -1810,34 +2520,254 @@
       el.focus();
       const caret = start + varText.length;
       el.setSelectionRange(caret, caret);
+      closeAllVarPickers();
       onEditorInput();
     }
 
-    function renderPresets(presets) {
-      const listEl = document.getElementById('presetsList');
-      if (!listEl) return;
-      listEl.innerHTML = '';
-      (presets || []).forEach((p) => {
-        const chip = document.createElement('div');
-        chip.className = 'preset-chip';
-        chip.innerHTML = `<span onclick="applyPreset('${p.id}')">${p.name.replace(/</g, '&lt;')}</span><span class="preset-del" title="Eliminar perfil" onclick="deletePreset('${p.id}')">✕</span>`;
-        listEl.appendChild(chip);
+    function renderPresets(presets, activeId = '') {
+      const sel = document.getElementById('presetSelector');
+      if (!sel) return;
+      const list = presets || [];
+      sel.innerHTML = '';
+      const emptyOpt = document.createElement('option');
+      emptyOpt.value = '';
+      emptyOpt.textContent = list.length ? '— Sin perfil seleccionado —' : '— Sin perfiles guardados —';
+      sel.appendChild(emptyOpt);
+
+      list.forEach((p, idx) => {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = p.name || `Perfil ${idx + 1}`;
+        sel.appendChild(opt);
+      });
+
+      const validActive = list.some((p) => p.id === activeId) ? activeId : '';
+      sel.value = validActive;
+      const renameBtn = document.getElementById('renamePresetBtn');
+      const deleteBtn = document.getElementById('deletePresetBtn');
+      if (renameBtn) renameBtn.style.display = validActive ? 'inline-flex' : 'none';
+      if (deleteBtn) deleteBtn.style.display = validActive ? 'inline-flex' : 'none';
+    }
+
+    async function onPresetSelectChange() {
+      const sel = document.getElementById('presetSelector');
+      const id = sel ? sel.value : '';
+      const renameBtn = document.getElementById('renamePresetBtn');
+      const deleteBtn = document.getElementById('deletePresetBtn');
+      if (renameBtn) renameBtn.style.display = id ? 'inline-flex' : 'none';
+      if (deleteBtn) deleteBtn.style.display = id ? 'inline-flex' : 'none';
+      if (id) {
+        await applyPreset(id);
+      }
+    }
+
+    let xanyModalResolve = null;
+    let xanyModalMode = 'input';
+    let xanyModalAskApp = false;
+
+    function toggleXanyModalAppInput() {
+      const useCustom = document.getElementById('xanyModalAppCustom')?.checked;
+      const appInp = document.getElementById('xanyModalAppId');
+      if (appInp) {
+        appInp.style.display = useCustom ? 'block' : 'none';
+        if (useCustom) setTimeout(() => appInp.focus(), 20);
+      }
+    }
+
+    function openXanyModal({ title, desc = '', defaultValue = '', placeholder = '', multiline = false, readOnly = false, confirmOnly = false, askApp = false, defaultAppId = '', confirmText = 'Aceptar', cancelText = 'Cancelar' }) {
+      return new Promise((resolve) => {
+        xanyModalResolve = resolve;
+        xanyModalMode = confirmOnly ? 'confirm' : (multiline ? 'textarea' : 'input');
+        xanyModalAskApp = Boolean(askApp);
+        document.getElementById('xanyModalTitle').textContent = title || '';
+        const descEl = document.getElementById('xanyModalDesc');
+        descEl.textContent = desc || '';
+        descEl.style.display = desc ? 'block' : 'none';
+
+        const inp = document.getElementById('xanyModalInput');
+        const txt = document.getElementById('xanyModalTextarea');
+        inp.style.display = (confirmOnly || multiline) ? 'none' : 'block';
+        txt.style.display = (!confirmOnly && multiline) ? 'block' : 'none';
+        inp.parentElement.style.display = confirmOnly ? 'none' : 'block';
+
+        const appGroup = document.getElementById('xanyModalAppGroup');
+        if (appGroup) {
+          appGroup.style.display = askApp ? 'block' : 'none';
+          const hasCustomApp = Boolean(defaultAppId && defaultAppId.trim().length >= 17);
+          document.getElementById('xanyModalAppSame').checked = !hasCustomApp;
+          document.getElementById('xanyModalAppCustom').checked = hasCustomApp;
+          document.getElementById('xanyModalAppId').value = defaultAppId || '';
+          toggleXanyModalAppInput();
+        }
+
+        const activeEl = multiline ? txt : inp;
+        activeEl.value = defaultValue || '';
+        activeEl.placeholder = placeholder || '';
+        activeEl.readOnly = Boolean(readOnly);
+
+        document.getElementById('xanyModalConfirmBtn').textContent = confirmText;
+        document.getElementById('xanyModalCancelBtn').textContent = cancelText;
+        document.getElementById('xanyModalOverlay').classList.add('show');
+        if (!confirmOnly) {
+          setTimeout(() => {
+            activeEl.focus();
+            if (readOnly || defaultValue) activeEl.select();
+          }, 30);
+        }
       });
     }
 
-    async function saveCurrentAsPreset() {
-      const name = prompt('Nombre para este perfil (ej: Música, Gaming, AFK):');
-      if (!name || !name.trim()) return;
+    function confirmXanyModal() {
+      if (xanyModalMode === 'confirm') {
+        closeXanyModal(true);
+        return;
+      }
+      const el = document.getElementById(xanyModalMode === 'textarea' ? 'xanyModalTextarea' : 'xanyModalInput');
+      if (el.readOnly) {
+        try {
+          el.select();
+          document.execCommand('copy');
+          navigator.clipboard?.writeText?.(el.value).catch(() => {});
+          showToast('Copiado al portapapeles');
+        } catch {}
+        closeXanyModal(el.value);
+        return;
+      }
+      if (xanyModalAskApp) {
+        const useCustom = document.getElementById('xanyModalAppCustom')?.checked;
+        const appId = useCustom ? (document.getElementById('xanyModalAppId')?.value || '').trim() : '';
+        closeXanyModal({ value: el.value, discordClientId: appId });
+        return;
+      }
+      closeXanyModal(el.value);
+    }
+
+    function closeXanyModal(val) {
+      document.getElementById('xanyModalOverlay').classList.remove('show');
+      const res = xanyModalResolve;
+      xanyModalResolve = null;
+      if (res) res(val);
+    }
+
+    async function newBlankProfile() {
+      const nextNum = ((savedConfig.presets || []).length || 0) + 1;
+      const modalRes = await openXanyModal({
+        title: '✨ Nuevo perfil',
+        desc: 'Se creará un perfil nuevo en blanco sin borrar tus perfiles actuales ni tu Auto-AFK.',
+        defaultValue: `Perfil ${nextNum}`,
+        placeholder: 'Nombre del nuevo perfil',
+        askApp: true,
+        confirmText: 'Crear perfil',
+      });
+      if (!modalRes || !modalRes.value || !modalRes.value.trim()) return;
+      const name = modalRes.value.trim();
+      const discordClientId = (modalRes.discordClientId || '').trim();
+
+      document.getElementById('activityType').value = '0';
+      document.getElementById('statusDisplayType').value = '0';
+      document.getElementById('mediaSource').value = 'all';
+      document.getElementById('lyricPrefix').value = '🎤 ';
+      document.getElementById('trackPrefix').value = '🎵 ';
+      document.getElementById('noLyricFallback').value = '';
+      document.getElementById('showProgressBar').checked = true;
+      document.getElementById('pauseWhenNotPlaying').checked = true;
+      document.getElementById('btn1Label').value = '';
+      document.getElementById('btn1Url').value = '';
+      document.getElementById('btn2Label').value = '';
+      document.getElementById('btn2Url').value = '';
+
+      document.getElementById('customDetails').value = '';
+      document.getElementById('customState').value = '';
+      document.getElementById('customLargeImg').value = '';
+      document.getElementById('customLargeText').value = '';
+      document.getElementById('customSmallImg').value = '';
+      document.getElementById('customSmallText').value = '';
+      document.getElementById('customTimerMode').value = 'elapsed';
+      document.getElementById('customCountdownTarget').value = '';
+      document.getElementById('customPartySize').value = '';
+      document.getElementById('customPartyMax').value = '';
+      document.getElementById('customRotationSec').value = 30;
+      document.getElementById('customBtn1Label').value = '';
+      document.getElementById('customBtn1Url').value = '';
+      document.getElementById('customBtn2Label').value = '';
+      document.getElementById('customBtn2Url').value = '';
+
+      const sel = document.getElementById('presetSelector');
+      if (sel) sel.value = '';
+      if (discordClientId) {
+        document.getElementById('discordClientId').value = discordClientId;
+      }
+
       await saveConfig();
       const res = await fetch('/api/presets/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name.trim() }),
+        body: JSON.stringify({ name, discordClientId: discordClientId || document.getElementById('discordClientId').value.trim(), id: String(Date.now()) }),
       });
       if (res.ok) {
         const data = await res.json();
-        renderPresets(data.config.presets);
-        showToast(`Perfil "${name.trim()}" guardado`);
+        savedConfig = data.config;
+        renderPresets(data.config.presets, data.config.activePresetId);
+        updatePreview();
+        showToast(`Nuevo perfil "${name}" creado`);
+      }
+    }
+
+    async function saveCurrentAsPreset() {
+      const nextNum = ((savedConfig.presets || []).length || 0) + 1;
+      const modalRes = await openXanyModal({
+        title: '💾 Guardar perfil actual',
+        desc: 'Guarda toda la configuración actual del presence principal como un perfil en la lista.',
+        defaultValue: `Perfil ${nextNum}`,
+        placeholder: 'Nombre del perfil (ej: Gaming, Música)',
+        askApp: true,
+        confirmText: 'Guardar',
+      });
+      if (!modalRes || !modalRes.value || !modalRes.value.trim()) return;
+      const name = modalRes.value.trim();
+      const discordClientId = (modalRes.discordClientId || '').trim();
+      const activeClientId = discordClientId || document.getElementById('discordClientId').value.trim();
+      if (discordClientId) {
+        document.getElementById('discordClientId').value = discordClientId;
+      }
+      await saveConfig();
+      const res = await fetch('/api/presets/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, discordClientId: activeClientId, id: String(Date.now()) }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        savedConfig = data.config;
+        renderPresets(data.config.presets, data.config.activePresetId);
+        showToast(`Perfil "${name}" guardado`);
+      } else {
+        showToast('No se pudo guardar el perfil', 'error');
+      }
+    }
+
+    async function renameActivePreset() {
+      const sel = document.getElementById('presetSelector');
+      const id = sel ? sel.value : '';
+      if (!id) return;
+      const currentName = sel.options[sel.selectedIndex]?.textContent || '';
+      const name = await openXanyModal({
+        title: '✏️ Renombrar perfil',
+        defaultValue: currentName,
+        placeholder: 'Nuevo nombre',
+        confirmText: 'Renombrar',
+      });
+      if (!name || !name.trim()) return;
+      const res = await fetch('/api/presets/rename', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, name: name.trim() }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        savedConfig = data.config;
+        renderPresets(data.config.presets, data.config.activePresetId);
+        showToast(`Perfil renombrado a "${name.trim()}"`);
       }
     }
 
@@ -1850,11 +2780,23 @@
       if (res.ok) {
         const data = await res.json();
         applyConfigToInputs(data.config);
-        showToast('Perfil aplicado');
+        showToast('Perfil cargado y aplicado');
       }
     }
 
-    async function deletePreset(id) {
+    async function deleteActivePreset() {
+      const sel = document.getElementById('presetSelector');
+      const id = sel ? sel.value : '';
+      if (!id) return;
+      const currentName = sel.options[sel.selectedIndex]?.textContent || 'este perfil';
+      const confirmed = await openXanyModal({
+        title: '🗑️ Eliminar perfil',
+        desc: `¿Estás seguro de que quieres eliminar "${currentName}"? Esta acción no se puede deshacer.`,
+        confirmOnly: true,
+        confirmText: 'Sí, eliminar',
+        cancelText: 'Cancelar',
+      });
+      if (!confirmed) return;
       const res = await fetch('/api/presets/delete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1862,32 +2804,132 @@
       });
       if (res.ok) {
         const data = await res.json();
-        renderPresets(data.config.presets);
+        savedConfig = data.config;
+        renderPresets(data.config.presets, data.config.activePresetId);
+        showToast('Perfil eliminado');
       }
+    }
+
+    function encodeXanyCode(obj) {
+      const json = JSON.stringify(obj);
+      const bytes = new TextEncoder().encode(json);
+      let bin = '';
+      bytes.forEach((b) => { bin += String.fromCharCode(b); });
+      return 'XANY1:' + btoa(bin);
+    }
+
+    function decodeXanyCode(str) {
+      const s = String(str || '').trim();
+      if (s.startsWith('XANY1:')) {
+        const b64 = s.slice(6).trim();
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return JSON.parse(new TextDecoder().decode(bytes));
+      }
+      return JSON.parse(s);
     }
 
     async function exportPresetJson() {
-      try {
-        await navigator.clipboard.writeText(JSON.stringify(savedConfig.custom || {}, null, 2));
-        showToast('Plantilla copiada al portapapeles');
-      } catch {
-        showToast('No se pudo copiar', 'error');
-      }
+      const exportPayload = {
+        discordClientId: document.getElementById('discordClientId').value.trim(),
+        mode: currentMode,
+        activityType: Number(document.getElementById('activityType').value) || 0,
+        statusDisplayType: Number(document.getElementById('statusDisplayType').value) || 0,
+        mediaSource: document.getElementById('mediaSource').value || 'all',
+        lyricPrefix: document.getElementById('lyricPrefix').value,
+        trackPrefix: document.getElementById('trackPrefix').value,
+        noLyricFallback: document.getElementById('noLyricFallback').value.trim(),
+        showProgressBar: document.getElementById('showProgressBar').checked,
+        pauseWhenNotPlaying: document.getElementById('pauseWhenNotPlaying').checked,
+        buttons: [
+          { label: document.getElementById('btn1Label').value.trim(), url: document.getElementById('btn1Url').value.trim() },
+          { label: document.getElementById('btn2Label').value.trim(), url: document.getElementById('btn2Url').value.trim() },
+        ].filter((b) => b.label && b.url),
+        custom: {
+          details: document.getElementById('customDetails').value,
+          state: document.getElementById('customState').value,
+          largeImageKey: document.getElementById('customLargeImg').value.trim(),
+          largeImageText: document.getElementById('customLargeText').value.trim(),
+          smallImageKey: document.getElementById('customSmallImg').value.trim(),
+          smallImageText: document.getElementById('customSmallText').value.trim(),
+          timerMode: document.getElementById('customTimerMode').value,
+          countdownTarget: document.getElementById('customCountdownTarget').value.trim(),
+          partySize: Number(document.getElementById('customPartySize').value) || 0,
+          partyMax: Number(document.getElementById('customPartyMax').value) || 0,
+          imageRotationSec: Math.max(15, Number(document.getElementById('customRotationSec').value) || 30),
+          buttons: [
+            { label: document.getElementById('customBtn1Label').value.trim(), url: document.getElementById('customBtn1Url').value.trim() },
+            { label: document.getElementById('customBtn2Label').value.trim(), url: document.getElementById('customBtn2Url').value.trim() },
+          ].filter((b) => b.label && b.url),
+        },
+      };
+      const codeStr = encodeXanyCode(exportPayload);
+      try { await navigator.clipboard?.writeText?.(codeStr); } catch {}
+      await openXanyModal({
+        title: '📤 Exportar código de perfil',
+        desc: 'Copia este código corto (incluye textos, imágenes, ajustes y Client ID) para compartirlo con amigos:',
+        defaultValue: codeStr,
+        multiline: true,
+        readOnly: true,
+        confirmText: '📋 Copiar y cerrar',
+        cancelText: 'Cerrar',
+      });
     }
 
-    function importPresetJson() {
-      const raw = prompt('Pega aquí el JSON de la plantilla:');
-      if (!raw) return;
+    async function importPresetJson() {
+      const raw = await openXanyModal({
+        title: '📥 Importar código de perfil',
+        desc: 'Pega aquí el código XANY1:... (o JSON) que te compartieron:',
+        placeholder: 'XANY1:...',
+        multiline: true,
+        confirmText: 'Importar',
+      });
+      if (!raw || !raw.trim()) return;
       try {
-        const parsed = JSON.parse(raw);
-        if (parsed.details !== undefined) document.getElementById('customDetails').value = parsed.details;
-        if (parsed.state !== undefined) document.getElementById('customState').value = parsed.state;
-        if (parsed.largeImageKey !== undefined) document.getElementById('customLargeImg').value = parsed.largeImageKey;
-        if (parsed.largeImageText !== undefined) document.getElementById('customLargeText').value = parsed.largeImageText;
-        if (parsed.smallImageKey !== undefined) document.getElementById('customSmallImg').value = parsed.smallImageKey;
-        if (parsed.smallImageText !== undefined) document.getElementById('customSmallText').value = parsed.smallImageText;
+        const parsed = decodeXanyCode(raw);
+        const custom = parsed.custom || parsed;
+        if (parsed.discordClientId) {
+          document.getElementById('discordClientId').value = parsed.discordClientId;
+        }
+        if (parsed.mode && ['spotify', 'custom'].includes(parsed.mode)) {
+          switchMode(parsed.mode, true);
+        }
+        if (parsed.activityType !== undefined) document.getElementById('activityType').value = String(parsed.activityType);
+        if (parsed.statusDisplayType !== undefined) document.getElementById('statusDisplayType').value = String(parsed.statusDisplayType);
+        if (parsed.mediaSource !== undefined) document.getElementById('mediaSource').value = parsed.mediaSource;
+        if (parsed.lyricPrefix !== undefined) document.getElementById('lyricPrefix').value = parsed.lyricPrefix;
+        if (parsed.trackPrefix !== undefined) document.getElementById('trackPrefix').value = parsed.trackPrefix;
+        if (parsed.noLyricFallback !== undefined) document.getElementById('noLyricFallback').value = parsed.noLyricFallback;
+        if (parsed.showProgressBar !== undefined) document.getElementById('showProgressBar').checked = Boolean(parsed.showProgressBar);
+        if (parsed.pauseWhenNotPlaying !== undefined) document.getElementById('pauseWhenNotPlaying').checked = Boolean(parsed.pauseWhenNotPlaying);
+        if (Array.isArray(parsed.buttons)) {
+          document.getElementById('btn1Label').value = parsed.buttons[0]?.label || '';
+          document.getElementById('btn1Url').value = parsed.buttons[0]?.url || '';
+          document.getElementById('btn2Label').value = parsed.buttons[1]?.label || '';
+          document.getElementById('btn2Url').value = parsed.buttons[1]?.url || '';
+        }
+
+        if (custom.details !== undefined) document.getElementById('customDetails').value = custom.details;
+        if (custom.state !== undefined) document.getElementById('customState').value = custom.state;
+        if (custom.largeImageKey !== undefined) document.getElementById('customLargeImg').value = custom.largeImageKey;
+        if (custom.largeImageText !== undefined) document.getElementById('customLargeText').value = custom.largeImageText;
+        if (custom.smallImageKey !== undefined) document.getElementById('customSmallImg').value = custom.smallImageKey;
+        if (custom.smallImageText !== undefined) document.getElementById('customSmallText').value = custom.smallImageText;
+        if (custom.timerMode !== undefined) document.getElementById('customTimerMode').value = custom.timerMode;
+        if (custom.countdownTarget !== undefined) document.getElementById('customCountdownTarget').value = custom.countdownTarget;
+        if (custom.partySize !== undefined) document.getElementById('customPartySize').value = custom.partySize || '';
+        if (custom.partyMax !== undefined) document.getElementById('customPartyMax').value = custom.partyMax || '';
+        if (custom.imageRotationSec !== undefined) document.getElementById('customRotationSec').value = custom.imageRotationSec || 30;
+        if (Array.isArray(custom.buttons)) {
+          document.getElementById('customBtn1Label').value = custom.buttons[0]?.label || '';
+          document.getElementById('customBtn1Url').value = custom.buttons[0]?.url || '';
+          document.getElementById('customBtn2Label').value = custom.buttons[1]?.label || '';
+          document.getElementById('customBtn2Url').value = custom.buttons[1]?.url || '';
+        }
+
         onEditorInput();
-        showToast('Plantilla importada (pulsa Guardar y Aplicar)');
+        showToast('Perfil importado (pulsa Guardar y Aplicar o + Guardar perfil)');
       } catch {
         showToast('JSON inválido', 'error');
       }
@@ -1903,11 +2945,118 @@
       document.getElementById('viewMember').style.display = v === 'member' ? 'block' : 'none';
     }
 
-    function setDiscordTheme(theme) {
+    let isSettingsViewOpen = false;
+
+    function toggleSettingsView(forceState) {
+      isSettingsViewOpen = typeof forceState === 'boolean' ? forceState : !isSettingsViewOpen;
+      document.getElementById('mainWorkspaceView').style.display = isSettingsViewOpen ? 'none' : 'grid';
+      document.getElementById('settingsPageView').style.display = isSettingsViewOpen ? 'block' : 'none';
+      const gearBtn = document.getElementById('gearSettingsBtn');
+      if (gearBtn) {
+        gearBtn.classList.toggle('btn-success', isSettingsViewOpen);
+        gearBtn.classList.toggle('btn-secondary', !isSettingsViewOpen);
+      }
+    }
+
+    async function saveWindowPrefs() {
+      const closeBehavior = document.getElementById('closeBehavior').value;
+      const alwaysOnTop = document.getElementById('alwaysOnTop').checked;
+      try {
+        const res = await fetch('/api/system/window-prefs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ closeBehavior, alwaysOnTop }),
+        });
+        if (res.ok) showToast('Preferencia de ventana guardada');
+      } catch {}
+    }
+
+    async function clearAppCache() {
+      try {
+        const res = await fetch('/api/cache/clear', { method: 'POST' });
+        if (res.ok) showToast('Caché de letras y portadas limpiada');
+      } catch {
+        showToast('No se pudo limpiar la caché', 'error');
+      }
+    }
+
+    async function openDataDir() {
+      await fetch('/api/system/open-data-dir', { method: 'POST' }).catch(() => {});
+    }
+
+    function exportFullBackup() {
+      const blob = new Blob([JSON.stringify(savedConfig || {}, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'xanypresence-backup.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Respaldo descargado (xanypresence-backup.json)');
+    }
+
+    function importFullBackup(event) {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const res = await fetch('/api/config/restore', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: reader.result,
+          });
+          if (res.ok) {
+            const data = await res.json();
+            applyConfigToInputs(data.config);
+            showToast('Respaldo completo restaurado');
+          } else {
+            const err = await res.json().catch(() => ({}));
+            showToast(err.error || 'Archivo de respaldo inválido', 'error');
+          }
+        } catch {
+          showToast('Error al importar respaldo', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    async function resetFactoryConfig() {
+      const confirmed = await openXanyModal({
+        title: '⚠️ Restablecer de fábrica',
+        desc: 'Se borrarán todos tus perfiles, Auto-AFK y ajustes personalizados. ¿Estás seguro?',
+        confirmOnly: true,
+        confirmText: 'Sí, restablecer todo',
+        cancelText: 'Cancelar',
+      });
+      if (!confirmed) return;
+      const res = await fetch('/api/config/reset', { method: 'POST' });
+      if (res.ok) {
+        const data = await res.json();
+        applyConfigToInputs(data.config);
+        toggleSettingsView(false);
+        showToast('Configuración restablecida de fábrica');
+      }
+    }
+
+    function setDiscordTheme(theme, persist = false) {
       const surface = document.getElementById('dcSurface');
       surface.classList.toggle('theme-onyx', theme === 'onyx');
+      document.getElementById('afkDcSurface')?.classList.toggle('theme-onyx', theme === 'onyx');
       document.getElementById('themeBtnAsh').classList.toggle('active', theme === 'ash');
       document.getElementById('themeBtnOnyx').classList.toggle('active', theme === 'onyx');
+      const sel = document.getElementById('preferredDiscordTheme');
+      if (sel && sel.value !== theme) sel.value = theme;
+      if (persist) {
+        fetch('/api/system/window-prefs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ preferredDiscordTheme: theme }),
+        }).catch(() => {});
+      }
     }
 
     function showToast(text, type = 'success') {
@@ -1928,20 +3077,16 @@
     }
 
     function switchMode(mode, userInitiated = false) {
-      currentMode = mode;
-      document.getElementById('tabSpotify').classList.toggle('active', mode === 'spotify');
-      document.getElementById('tabCustom').classList.toggle('active', mode === 'custom');
-      document.getElementById('gearSettingsBtn')?.classList.toggle('btn-success', mode === 'settings');
-      document.getElementById('gearSettingsBtn')?.classList.toggle('btn-secondary', mode !== 'settings');
+      const nextMode = mode === 'custom' ? 'custom' : 'spotify';
+      currentMode = nextMode;
+      document.getElementById('tabSpotify').classList.toggle('active', nextMode === 'spotify');
+      document.getElementById('tabCustom').classList.toggle('active', nextMode === 'custom');
 
-      document.getElementById('sectionSpotify').style.display = mode === 'spotify' ? 'block' : 'none';
-      document.getElementById('sectionCustom').style.display = mode === 'custom' ? 'block' : 'none';
-      document.getElementById('sectionSettings').style.display = mode === 'settings' ? 'block' : 'none';
-      const tabsBar = document.querySelector('.tabs-bar');
-      if (tabsBar) tabsBar.style.display = mode === 'settings' ? 'none' : 'flex';
-      document.getElementById('lyricsStreamBox').style.display = mode === 'spotify' ? 'block' : 'none';
+      document.getElementById('sectionSpotify').style.display = nextMode === 'spotify' ? 'block' : 'none';
+      document.getElementById('sectionCustom').style.display = nextMode === 'custom' ? 'block' : 'none';
+      document.getElementById('lyricsStreamBox').style.display = nextMode === 'spotify' ? 'block' : 'none';
 
-      if (userInitiated && mode !== 'settings' && savedConfig.mode && mode !== savedConfig.mode) {
+      if (userInitiated && savedConfig.mode && nextMode !== savedConfig.mode) {
         setDirty(true);
       }
       updatePreview();
@@ -2004,20 +3149,14 @@
           : (rpcStatus.lastOkAt ? 'Último RPC: <strong style="color:#45a366;">OK</strong>' : 'Último RPC: <strong>—</strong>'));
 
       // Header connection status
-      const discordDot = document.getElementById('discordDot');
-      const discordText = document.getElementById('discordText');
       const appSubtitle = document.getElementById('appSubtitle');
       const appName = discordMeta.app?.name || 'Discord RPC';
 
       if (discordMeta.connected) {
-        discordDot.className = 'dot on';
         const userTag = discordMeta.user?.username ? `@${discordMeta.user.username}` : 'Conectado';
-        discordText.textContent = `${userTag} · ${appName}`;
-        appSubtitle.textContent = `Conectado en vivo como ${discordMeta.user?.globalName || userTag}`;
+        if (appSubtitle) appSubtitle.textContent = `Conectado en vivo como ${discordMeta.user?.globalName || userTag}`;
       } else {
-        discordDot.className = 'dot warn';
-        discordText.textContent = 'Esperando Discord...';
-        appSubtitle.textContent = `App: ${appName} · Abre Discord en tu PC`;
+        if (appSubtitle) appSubtitle.textContent = `App: ${appName} · Abre Discord en tu PC`;
       }
 
       // Sync Settings placeholders with auto-detected Discord profile
@@ -2040,16 +3179,37 @@
 
     function applyConfigToInputs(cfg) {
       savedConfig = cfg;
-      renderPresets(cfg.presets || []);
+      renderPresets(cfg.presets || [], cfg.activePresetId || '');
       document.getElementById('enabledToggle').checked = cfg.enabled !== false;
       document.getElementById('activityType').value = String(cfg.activityType ?? 0);
       document.getElementById('statusDisplayType').value = String(cfg.statusDisplayType ?? 0);
       document.getElementById('mediaSource').value = cfg.mediaSource || 'all';
       document.getElementById('openAtLogin').checked = Boolean(cfg.openAtLogin);
-      document.getElementById('afkEnabled').checked = Boolean(cfg.afk?.enabled);
-      document.getElementById('afkMinutes').value = cfg.afk?.minutes || 10;
-      document.getElementById('afkDetails').value = cfg.afk?.details || '';
-      document.getElementById('afkState').value = cfg.afk?.state || '';
+      document.getElementById('alwaysOnTop').checked = Boolean(cfg.alwaysOnTop);
+      document.getElementById('closeBehavior').value = cfg.closeBehavior || 'minimize';
+      document.getElementById('pauseGraceSec').value = cfg.pauseGraceSec ?? 0;
+      setDiscordTheme(cfg.preferredDiscordTheme || 'ash', false);
+      const afk = cfg.afk || {};
+      document.getElementById('afkEnabled').checked = Boolean(afk.enabled);
+      document.getElementById('afkMinutes').value = afk.minutes || 10;
+      document.getElementById('afkDiscordClientId').value = afk.discordClientId || '';
+      document.getElementById('afkActivityType').value = String(afk.activityType ?? 0);
+      document.getElementById('afkStatusDisplayType').value = String(afk.statusDisplayType ?? 0);
+      document.getElementById('afkDetails').value = afk.details || '';
+      document.getElementById('afkState').value = afk.state || '';
+      document.getElementById('afkLargeImg').value = afk.largeImageKey || '';
+      document.getElementById('afkLargeText').value = afk.largeImageText || '';
+      document.getElementById('afkSmallImg').value = afk.smallImageKey || '';
+      document.getElementById('afkSmallText').value = afk.smallImageText || '';
+      document.getElementById('afkTimerMode').value = afk.timerMode || 'elapsed';
+      document.getElementById('afkCountdownTarget').value = afk.countdownTarget || '';
+      document.getElementById('afkPartySize').value = afk.partySize || '';
+      document.getElementById('afkPartyMax').value = afk.partyMax || '';
+      const aBtns = afk.buttons || [];
+      document.getElementById('afkBtn1Label').value = aBtns[0]?.label || '';
+      document.getElementById('afkBtn1Url').value = aBtns[0]?.url || '';
+      document.getElementById('afkBtn2Label').value = aBtns[1]?.label || '';
+      document.getElementById('afkBtn2Url').value = aBtns[1]?.url || '';
       toggleAfkPanel();
       document.getElementById('discordClientId').value = cfg.discordClientId || '';
       document.getElementById('minUpdateIntervalMs').value = cfg.minUpdateIntervalMs || 2500;
@@ -2090,6 +3250,7 @@
       document.getElementById('previewCustomHandle').value = p.handle || '';
       document.getElementById('previewCustomAvatar').value = p.avatar || '';
       document.getElementById('previewBannerColor').value = p.banner || '';
+      renderPreviewBadges(p.badges);
 
       setDirty(false);
       switchMode(cfg.mode || 'custom', false);
@@ -2195,7 +3356,6 @@
     function applyCardView(prefix, data) {
       const appTitleEl = document.getElementById(`${prefix}AppTitle`);
       const verbEl = document.getElementById(`${prefix}ActivityVerb`);
-      if (verbEl) verbEl.textContent = data.verbLabel || 'Jugando';
       const detailEl = document.getElementById(`${prefix}Detail`);
       const stateEl = document.getElementById(`${prefix}State`);
       const largeWrap = document.getElementById(`${prefix}LargeWrap`);
@@ -2208,28 +3368,51 @@
       const btnsCol = document.getElementById(`${prefix}ButtonsCol`);
       const btn1 = document.getElementById(`${prefix}Btn1`);
       const btn2 = document.getElementById(`${prefix}Btn2`);
-
-      appTitleEl.textContent = data.appName;
-      detailEl.textContent = data.details || '';
-      detailEl.style.display = data.details ? 'block' : 'none';
-      stateEl.textContent = data.state || '';
-      stateEl.style.display = data.state ? 'block' : 'none';
+      const isNonPlayingLayout = data.verbLabel && data.verbLabel !== 'Jugando';
+      if (verbEl) {
+        if (isNonPlayingLayout) {
+          const topVerb = data.verbLabel === 'Compitiendo' ? 'Compitiendo en' : data.verbLabel;
+          verbEl.textContent = `${topVerb} ${data.appName}`;
+        } else {
+          verbEl.textContent = 'Jugando';
+        }
+      }
+      if (isNonPlayingLayout) {
+        appTitleEl.textContent = data.details || data.appName;
+        detailEl.textContent = data.state || '';
+        detailEl.style.display = data.state ? 'block' : 'none';
+        const extraLine = (data.largeText && data.largeText !== data.details) ? data.largeText : '';
+        stateEl.textContent = extraLine;
+        stateEl.style.display = extraLine ? 'block' : 'none';
+      } else {
+        appTitleEl.textContent = data.appName;
+        detailEl.textContent = data.details || '';
+        detailEl.style.display = data.details ? 'block' : 'none';
+        stateEl.textContent = data.state || '';
+        stateEl.style.display = data.state ? 'block' : 'none';
+      }
 
       largeWrap.setAttribute('data-tooltip', data.largeText || '');
       if (data.largeUrl) {
-        largeImg.src = data.largeUrl;
+        if (largeImg.getAttribute('src') !== data.largeUrl) {
+          largeImg.src = data.largeUrl;
+        }
         largeImg.style.display = 'block';
         fallbackArt.style.display = 'none';
       } else {
+        if (largeImg.getAttribute('src')) largeImg.removeAttribute('src');
         largeImg.style.display = 'none';
         fallbackArt.style.display = 'block';
       }
 
       smallWrap.setAttribute('data-tooltip', data.smallText || '');
       if (data.smallUrl) {
-        smallImg.src = data.smallUrl;
+        if (smallImg.getAttribute('src') !== data.smallUrl) {
+          smallImg.src = data.smallUrl;
+        }
         smallWrap.style.display = 'block';
       } else {
+        if (smallImg.getAttribute('src')) smallImg.removeAttribute('src');
         smallWrap.style.display = 'none';
       }
 
@@ -2245,8 +3428,12 @@
         btnsCol.style.display = 'flex';
         btn1.style.display = validBtns[0] ? 'flex' : 'none';
         btn1.textContent = validBtns[0]?.label || '';
+        btn1.dataset.url = validBtns[0]?.url || '';
+        btn1.onclick = (e) => { e.preventDefault(); openPreviewRpcLink(btn1.dataset.url); };
         btn2.style.display = validBtns[1] ? 'flex' : 'none';
         btn2.textContent = validBtns[1]?.label || '';
+        btn2.dataset.url = validBtns[1]?.url || '';
+        btn2.onclick = (e) => { e.preventDefault(); openPreviewRpcLink(btn2.dataset.url); };
       } else {
         btnsCol.style.display = 'none';
       }
@@ -2272,6 +3459,75 @@
       document.getElementById('memberAvatarImg').src = avatarUrl;
       document.getElementById('memberDisplayName').textContent = displayName;
 
+      const pMeta = savedConfig.previewProfile || {};
+      const statusBadgeEl = document.getElementById('dcStatusBadge');
+      if (statusBadgeEl) {
+        statusBadgeEl.classList.remove('idle', 'dnd');
+        if (pMeta.status === 'idle') statusBadgeEl.classList.add('idle');
+        else if (pMeta.status === 'dnd') statusBadgeEl.classList.add('dnd');
+      }
+      const thoughtEl = document.getElementById('dcThoughtBubble');
+      if (thoughtEl) {
+        thoughtEl.textContent = pMeta.customStatus || '';
+        thoughtEl.style.display = pMeta.customStatus ? '-webkit-box' : 'none';
+      }
+      const pronounsEl = document.getElementById('dcPronouns');
+      if (pronounsEl) {
+        pronounsEl.textContent = pMeta.pronouns ? `• ${pMeta.pronouns}` : '';
+        pronounsEl.style.display = pMeta.pronouns ? 'inline' : 'none';
+      }
+
+      // 2-Tone Nitro Theme (if configured; otherwise keeps classic Ash/Onyx intact)
+      const popoutEl = document.getElementById('viewPopout');
+      if (popoutEl) {
+        if (pMeta.themePrimary && pMeta.themeAccent) {
+          popoutEl.classList.add('nitro-active');
+          const light = isLightHex(pMeta.themePrimary);
+          const innerTop = light
+            ? mixHex(pMeta.themePrimary, '#ffffff', 0.74)
+            : mixHex(pMeta.themePrimary, '#111214', 0.68);
+          const innerBottom = light
+            ? mixHex(pMeta.themeAccent, '#ffffff', 0.72)
+            : mixHex(pMeta.themeAccent, '#111214', 0.72);
+          popoutEl.style.background = `linear-gradient(180deg, ${innerTop} 0%, ${innerBottom} 100%) padding-box, linear-gradient(180deg, ${pMeta.themePrimary} 0%, ${pMeta.themeAccent} 100%) border-box`;
+          popoutEl.style.setProperty('--dc-avatar-ring-color', innerTop);
+          if (light) {
+            popoutEl.style.setProperty('--dc-text-primary', '#1e1f22');
+            popoutEl.style.setProperty('--dc-text-secondary', '#313338');
+            popoutEl.style.setProperty('--dc-text-muted', '#4e5058');
+            popoutEl.style.setProperty('--dc-card-bg', 'rgba(255, 255, 255, 0.62)');
+            popoutEl.style.setProperty('--dc-bubble-bg', 'rgba(255, 255, 255, 0.94)');
+            popoutEl.style.setProperty('--dc-badges-bg', 'rgba(255, 255, 255, 0.58)');
+            popoutEl.style.setProperty('--dc-card-border', 'rgba(0, 0, 0, 0.06)');
+            popoutEl.style.setProperty('--dc-btn-bg', 'rgba(0, 0, 0, 0.08)');
+            popoutEl.style.setProperty('--dc-btn-hover', 'rgba(0, 0, 0, 0.14)');
+          } else {
+            popoutEl.style.setProperty('--dc-text-primary', '#f2f3f5');
+            popoutEl.style.setProperty('--dc-text-secondary', '#dbdee1');
+            popoutEl.style.setProperty('--dc-text-muted', '#c4c9d4');
+            popoutEl.style.setProperty('--dc-card-bg', 'rgba(0, 0, 0, 0.42)');
+            popoutEl.style.setProperty('--dc-bubble-bg', 'rgba(30, 31, 34, 0.94)');
+            popoutEl.style.setProperty('--dc-badges-bg', 'rgba(0, 0, 0, 0.34)');
+            popoutEl.style.setProperty('--dc-card-border', 'rgba(255, 255, 255, 0.12)');
+            popoutEl.style.setProperty('--dc-btn-bg', 'rgba(255, 255, 255, 0.12)');
+            popoutEl.style.setProperty('--dc-btn-hover', 'rgba(255, 255, 255, 0.2)');
+          }
+        } else {
+          popoutEl.classList.remove('nitro-active');
+          popoutEl.style.background = '';
+          popoutEl.style.removeProperty('--dc-avatar-ring-color');
+          popoutEl.style.removeProperty('--dc-text-primary');
+          popoutEl.style.removeProperty('--dc-text-secondary');
+          popoutEl.style.removeProperty('--dc-text-muted');
+          popoutEl.style.removeProperty('--dc-card-bg');
+          popoutEl.style.removeProperty('--dc-bubble-bg');
+          popoutEl.style.removeProperty('--dc-badges-bg');
+          popoutEl.style.removeProperty('--dc-card-border');
+          popoutEl.style.removeProperty('--dc-btn-bg');
+          popoutEl.style.removeProperty('--dc-btn-hover');
+        }
+      }
+
       // Banner
       const bannerEl = document.getElementById('dcBanner');
       if (manualBanner) {
@@ -2289,11 +3545,16 @@
         bannerEl.style.backgroundColor = discordMeta.user?.accentColor || '#191a20';
       }
 
-      const appName = discordMeta.app?.name || 'Azagst';
-      const appIcon = discordMeta.app?.iconUrl || '';
-      const activityTypeVal = Number(document.getElementById('activityType').value);
-      const verbLabels = { 0: 'Jugando', 2: 'Escuchando', 3: 'Viendo', 5: 'Compitiendo' };
-      const memberVerbs = { 0: 'Jugando a', 2: 'Escuchando', 3: 'Viendo', 5: 'Compitiendo en' };
+      const mainAppName = discordMeta.app?.name || 'Azagst';
+      const mainAppIcon = discordMeta.app?.iconUrl || '';
+      const appName = discordMeta.presetApp?.name || mainAppName;
+      const appIcon = discordMeta.presetApp?.iconUrl || mainAppIcon;
+      const rawActivityType = Number(document.getElementById('activityType').value);
+      const activityTypeVal = rawActivityType === -1
+        ? (liveSpotifyState.activeGame ? 0 : (liveSpotifyState.playing && liveSpotifyState.title ? 2 : 0))
+        : rawActivityType;
+      const verbLabels = { 0: 'Jugando', 1: 'Transmitiendo', 2: 'Escuchando', 3: 'Viendo', 5: 'Compitiendo' };
+      const memberVerbs = { 0: 'Jugando a', 1: 'Transmitiendo', 2: 'Escuchando', 3: 'Viendo', 5: 'Compitiendo en' };
       const verbLabel = verbLabels[activityTypeVal] || 'Jugando';
       const memberVerb = memberVerbs[activityTypeVal] || 'Jugando a';
 
@@ -2310,6 +3571,71 @@
         timerText: '',
         buttons: [],
       };
+
+      const computeCountdownPreview = (targetStr) => {
+        const s = (targetStr || '').trim();
+        if (!s) return '';
+        if (/^\d{1,2}:\d{2}$/.test(s)) {
+          const [hh, mm] = s.split(':').map(Number);
+          if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+            const d = new Date();
+            d.setHours(hh, mm, 0, 0);
+            if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
+            return fmtTime(Math.max(0, (d.getTime() - Date.now()) / 1000));
+          }
+        }
+        const relMatch = s.match(/^(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?\s*(?:(\d+)\s*s)?$/i);
+        if (relMatch && (relMatch[1] || relMatch[2] || relMatch[3])) {
+          const totalSec = (Number(relMatch[1] || 0) * 3600) + (Number(relMatch[2] || 0) * 60) + Number(relMatch[3] || 0);
+          if (totalSec > 0) return fmtTime(totalSec);
+        }
+        return '';
+      };
+
+      // Update dedicated side-by-side Auto-AFK preview whenever Auto-AFK is enabled
+      if (document.getElementById('afkEnabled')?.checked) {
+        const nowDate = new Date();
+        const hora = nowDate.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+        const fecha = nowDate.toLocaleDateString('es-ES');
+        const activeWin = liveSpotifyState.activeWindow || 'Escritorio';
+        const resolveAfkVars = (str) => (str || '')
+          .replace(/\{hora\}/gi, hora)
+          .replace(/\{fecha\}/gi, fecha)
+          .replace(/\{ventana\}/gi, activeWin);
+        const afkActType = Number(document.getElementById('afkActivityType').value);
+        const afkCustomId = document.getElementById('afkDiscordClientId').value.trim();
+        const afkUseCustomApp = afkCustomId.length >= 17 && discordMeta.afkApp?.name;
+        const afkAppName = afkUseCustomApp ? discordMeta.afkApp.name : mainAppName;
+        const afkAppIcon = afkUseCustomApp ? (discordMeta.afkApp.iconUrl || mainAppIcon) : mainAppIcon;
+        const afkCardData = {
+          verbLabel: verbLabels[afkActType] || 'Jugando',
+          appName: afkAppName,
+          details: resolveAfkVars(document.getElementById('afkDetails').value) || '💤 Ausente (AFK)',
+          state: resolveAfkVars(document.getElementById('afkState').value) || 'Vuelvo enseguida',
+          largeUrl: resolveAssetUrl(document.getElementById('afkLargeImg').value) || afkAppIcon,
+          largeText: document.getElementById('afkLargeText').value.trim(),
+          smallUrl: resolveAssetUrl(document.getElementById('afkSmallImg').value),
+          smallText: document.getElementById('afkSmallText').value.trim(),
+          timerText: '',
+          buttons: [
+            { label: document.getElementById('afkBtn1Label').value.trim(), url: document.getElementById('afkBtn1Url').value.trim() },
+            { label: document.getElementById('afkBtn2Label').value.trim(), url: document.getElementById('afkBtn2Url').value.trim() },
+          ],
+        };
+        const apSize = Number(document.getElementById('afkPartySize').value) || 0;
+        const apMax = Number(document.getElementById('afkPartyMax').value) || 0;
+        if (apSize > 0) {
+          const maxVal = apMax >= apSize ? apMax : apSize;
+          afkCardData.state = `${afkCardData.state || 'En grupo'} (${apSize} de ${maxVal})`;
+        }
+        const afkTMode = document.getElementById('afkTimerMode').value;
+        if (afkTMode === 'elapsed') {
+          afkCardData.timerText = '0:01';
+        } else if (afkTMode === 'countdown') {
+          afkCardData.timerText = computeCountdownPreview(document.getElementById('afkCountdownTarget').value);
+        }
+        applyCardView('afkCard', afkCardData);
+      }
 
       if (effectiveMode === 'spotify') {
         const lyricPfx = document.getElementById('lyricPrefix').value ?? '';
@@ -2360,8 +3686,8 @@
         }
 
         cardData.buttons = [
-          { label: document.getElementById('btn1Label').value.trim() },
-          { label: document.getElementById('btn2Label').value.trim() },
+          { label: document.getElementById('btn1Label').value.trim(), url: document.getElementById('btn1Url').value.trim() },
+          { label: document.getElementById('btn2Label').value.trim(), url: document.getElementById('btn2Url').value.trim() },
         ];
       } else {
         // Custom mode
@@ -2370,12 +3696,24 @@
         const hora = nowDate.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
         const fecha = nowDate.toLocaleDateString('es-ES');
         const activeWin = liveSpotifyState.activeWindow || 'Escritorio';
+        const activeGame = liveSpotifyState.activeGame || 'Ningún juego';
+        const hasGame = Boolean(liveSpotifyState.activeGame);
+        const hasMusic = Boolean(liveSpotifyState.playing && liveSpotifyState.title);
+        const autoText = hasGame
+          ? liveSpotifyState.activeGame
+          : (hasMusic ? liveSpotifyState.title : (noLyricText || activeWin || 'En el escritorio'));
+        const autoEmojiText = hasGame
+          ? `🎮 ${liveSpotifyState.activeGame}`
+          : (hasMusic ? `🎵 ${liveSpotifyState.title}` : `💻 ${noLyricText || activeWin || 'En el escritorio'}`);
         const resolveCustomVars = (str) => {
           if (!str) return '';
           let out = str
             .replace(/\{hora\}/gi, hora)
             .replace(/\{fecha\}/gi, fecha)
-            .replace(/\{ventana\}/gi, activeWin);
+            .replace(/\{ventana\}/gi, activeWin)
+            .replace(/\{juego\}/gi, activeGame)
+            .replace(/\{auto_emoji\}/gi, autoEmojiText)
+            .replace(/\{auto\}/gi, autoText);
           if (liveSpotifyState.playing && liveSpotifyState.title) {
             return out
               .replace(/\{letra\}/gi, liveSpotifyState.currentLyric || noLyricText || liveSpotifyState.title || '')
@@ -2396,13 +3734,14 @@
         cardData.state = resolveCustomVars(document.getElementById('customState').value);
         const pSize = Number(document.getElementById('customPartySize').value) || 0;
         const pMax = Number(document.getElementById('customPartyMax').value) || 0;
-        if (pSize > 0 && pMax >= pSize && cardData.state) {
-          cardData.state = `${cardData.state} (${pSize} de ${pMax})`;
+        if (pSize > 0) {
+          const maxVal = pMax >= pSize ? pMax : pSize;
+          cardData.state = `${cardData.state || 'En grupo'} (${pSize} de ${maxVal})`;
         }
         cardData.largeUrl = resolveAssetUrl(resolveCustomVars(document.getElementById('customLargeImg').value)) || appIcon;
-        cardData.largeText = document.getElementById('customLargeText').value.trim();
+        cardData.largeText = resolveCustomVars(document.getElementById('customLargeText').value.trim());
         cardData.smallUrl = resolveAssetUrl(resolveCustomVars(document.getElementById('customSmallImg').value));
-        cardData.smallText = document.getElementById('customSmallText').value.trim();
+        cardData.smallText = resolveCustomVars(document.getElementById('customSmallText').value.trim());
 
         const tMode = document.getElementById('customTimerMode').value;
         if (tMode === 'elapsed') {
@@ -2410,19 +3749,12 @@
           const elapsedSec = Math.max(0, (nowServer - customStartTime) / 1000);
           cardData.timerText = fmtTime(elapsedSec);
         } else if (tMode === 'countdown') {
-          const targetStr = document.getElementById('customCountdownTarget').value.trim();
-          if (/^\d{1,2}:\d{2}$/.test(targetStr)) {
-            const [hh, mm] = targetStr.split(':').map(Number);
-            const d = new Date();
-            d.setHours(hh, mm, 0, 0);
-            if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
-            cardData.timerText = fmtTime(Math.max(0, (d.getTime() - Date.now()) / 1000));
-          }
+          cardData.timerText = computeCountdownPreview(document.getElementById('customCountdownTarget').value);
         }
 
         cardData.buttons = [
-          { label: document.getElementById('customBtn1Label').value.trim() },
-          { label: document.getElementById('customBtn2Label').value.trim() },
+          { label: document.getElementById('customBtn1Label').value.trim(), url: document.getElementById('customBtn1Url').value.trim() },
+          { label: document.getElementById('customBtn2Label').value.trim(), url: document.getElementById('customBtn2Url').value.trim() },
         ];
       }
 
@@ -2443,6 +3775,25 @@
       if (!isHidden) {
         applyCardView('popout', cardData);
         applyCardView('card', cardData);
+      }
+    }
+
+    async function toggleOpenAtLogin() {
+      const openAtLogin = document.getElementById('openAtLogin').checked;
+      try {
+        const res = await fetch('/api/system/autostart', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ openAtLogin }),
+        });
+        if (res.ok) {
+          savedConfig.openAtLogin = openAtLogin;
+          showToast(openAtLogin ? 'Inicio con Windows activado' : 'Inicio con Windows desactivado');
+        } else {
+          showToast('No se pudo cambiar el inicio con Windows', 'error');
+        }
+      } catch {
+        showToast('Error al cambiar inicio con Windows', 'error');
       }
     }
 
@@ -2482,8 +3833,20 @@
     let uploadTargetBtn = null;
 
     function toggleAfkPanel() {
+      const enabled = document.getElementById('afkEnabled').checked;
+      const mins = Number(document.getElementById('afkMinutes').value) || 10;
       const panel = document.getElementById('afkConfigPanel');
-      if (panel) panel.style.display = document.getElementById('afkEnabled').checked ? 'block' : 'none';
+      if (panel) panel.style.display = enabled ? 'block' : 'none';
+      const afkPreviewCol = document.getElementById('afkPreviewColumn');
+      if (afkPreviewCol) {
+        afkPreviewCol.style.display = enabled ? 'block' : 'none';
+      }
+      const pill = document.getElementById('afkStatusPill');
+      if (pill) {
+        pill.textContent = enabled ? `Activo · ${mins} min` : 'Desactivado';
+        pill.style.background = enabled ? 'rgba(35, 165, 90, 0.16)' : 'rgba(255,255,255,0.06)';
+        pill.style.color = enabled ? '#23a55a' : 'var(--text-muted)';
+      }
     }
 
     async function openDiagnostics() {
@@ -2507,14 +3870,14 @@
 
     async function reconnectDiscord() {
       const btn = document.getElementById('reconnectDiscordBtn');
-      if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Reconectando...'; }
       try {
         await fetch('/api/discord/reconnect', { method: 'POST' });
         showToast('Reconectando con Discord...', 'success');
       } catch {
         showToast('No se pudo reconectar con Discord', 'error');
       } finally {
-        setTimeout(() => { if (btn) { btn.disabled = false; btn.textContent = '🔌'; } }, 1500);
+        setTimeout(() => { if (btn) { btn.disabled = false; btn.textContent = '🔌 Reconectar'; } }, 1500);
       }
     }
 
@@ -2570,6 +3933,59 @@
       reader.readAsDataURL(file);
     }
 
+    function triggerVideoUpload(inputId, btnEl) {
+      uploadTargetInputId = inputId;
+      uploadTargetBtn = btnEl;
+      const fileInput = document.getElementById('rpcVideoFileInput');
+      fileInput.value = '';
+      fileInput.click();
+    }
+
+    async function handleVideoFileSelected(event) {
+      const file = event.target.files?.[0];
+      if (!file || !uploadTargetInputId) return;
+      if (file.size > 80 * 1024 * 1024) {
+        showToast('El video supera el límite de entrada de 80 MB', 'error');
+        return;
+      }
+
+      const btn = uploadTargetBtn;
+      const targetId = uploadTargetInputId;
+      const origText = btn ? btn.textContent : '🎬 MP4';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Optimizando...';
+      }
+      showToast('Convirtiendo video a GIF optimizado (hasta 8 MB)...');
+
+      try {
+        const res = await fetch('/api/upload-video', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/octet-stream',
+            'X-Filename': file.name,
+          },
+          body: file,
+        });
+        const data = await res.json();
+        if (res.ok && data.url) {
+          document.getElementById(targetId).value = data.url;
+          onEditorInput();
+          const mb = (Number(data.sizeBytes || 0) / (1024 * 1024)).toFixed(2);
+          showToast(`¡GIF listo (${data.sizePx}px · ${data.fps}fps · ${mb} MB)! Pulsa Guardar y Aplicar`);
+        } else {
+          showToast(data.error || 'No se pudo convertir el video', 'error');
+        }
+      } catch {
+        showToast('Error al convertir o subir el video', 'error');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = origText;
+        }
+      }
+    }
+
     async function saveConfig() {
       const btn = document.getElementById('saveBtn');
       btn.textContent = 'Aplicando...';
@@ -2577,16 +3993,33 @@
 
       const payload = {
         enabled: document.getElementById('enabledToggle').checked,
-        mode: currentMode === 'settings' ? (savedConfig.mode || 'custom') : currentMode,
+        activePresetId: document.getElementById('presetSelector')?.value || '',
+        mode: currentMode,
         activityType: Number(document.getElementById('activityType').value) || 0,
         statusDisplayType: Number(document.getElementById('statusDisplayType').value) || 0,
         mediaSource: document.getElementById('mediaSource').value || 'all',
         openAtLogin: document.getElementById('openAtLogin').checked,
+        alwaysOnTop: document.getElementById('alwaysOnTop').checked,
+        closeBehavior: document.getElementById('closeBehavior').value || 'minimize',
+        pauseGraceSec: Math.max(0, Math.min(60, Number(document.getElementById('pauseGraceSec').value) || 0)),
+        preferredDiscordTheme: document.getElementById('preferredDiscordTheme').value || 'ash',
         afk: {
           enabled: document.getElementById('afkEnabled').checked,
           minutes: Number(document.getElementById('afkMinutes').value) || 10,
+          discordClientId: document.getElementById('afkDiscordClientId').value.trim(),
+          activityType: Number(document.getElementById('afkActivityType').value) || 0,
+          statusDisplayType: Number(document.getElementById('afkStatusDisplayType').value) || 0,
           details: document.getElementById('afkDetails').value.trim(),
           state: document.getElementById('afkState').value.trim(),
+          largeImageKey: document.getElementById('afkLargeImg').value.trim(),
+          largeImageText: document.getElementById('afkLargeText').value.trim(),
+          smallImageKey: document.getElementById('afkSmallImg').value.trim(),
+          smallImageText: document.getElementById('afkSmallText').value.trim(),
+          timerMode: document.getElementById('afkTimerMode').value,
+          countdownTarget: document.getElementById('afkCountdownTarget').value.trim(),
+          partySize: Number(document.getElementById('afkPartySize').value) || 0,
+          partyMax: Number(document.getElementById('afkPartyMax').value) || 0,
+          buttons: [],
         },
         discordClientId: document.getElementById('discordClientId').value.trim(),
         minUpdateIntervalMs: Number(document.getElementById('minUpdateIntervalMs').value) || 2500,
@@ -2597,6 +4030,7 @@
         pauseWhenNotPlaying: document.getElementById('pauseWhenNotPlaying').checked,
         buttons: [],
         previewProfile: {
+          ...(savedConfig.previewProfile || {}),
           name: document.getElementById('previewCustomName').value.trim(),
           handle: document.getElementById('previewCustomHandle').value.trim().replace(/^@/, ''),
           avatar: document.getElementById('previewCustomAvatar').value.trim(),
@@ -2628,6 +4062,11 @@
       const cb2 = { label: document.getElementById('customBtn2Label').value.trim(), url: document.getElementById('customBtn2Url').value.trim() };
       if (cb1.label && cb1.url) payload.custom.buttons.push(cb1);
       if (cb2.label && cb2.url) payload.custom.buttons.push(cb2);
+
+      const ab1 = { label: document.getElementById('afkBtn1Label').value.trim(), url: document.getElementById('afkBtn1Url').value.trim() };
+      const ab2 = { label: document.getElementById('afkBtn2Label').value.trim(), url: document.getElementById('afkBtn2Url').value.trim() };
+      if (ab1.label && ab1.url) payload.afk.buttons.push(ab1);
+      if (ab2.label && ab2.url) payload.afk.buttons.push(ab2);
 
       try {
         const res = await fetch('/api/config', {
